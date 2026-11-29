@@ -99,7 +99,7 @@ Base.:*(c::Real, d::JohnsonSU) = JohnsonSU(c * d.ξ, abs(c) * d.λ, sign(c) * d.
 
 #### Sampling
 
-rand(rng::AbstractRNG, d::JohnsonSU) = xval(d, randn(rng))
+rand(rng::AbstractRNG, d::JohnsonSU) = xval(d, randn(rng, float(partype(d))))
 
 ## Fitting
 
