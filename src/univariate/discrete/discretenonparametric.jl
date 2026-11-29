@@ -32,7 +32,15 @@ struct DiscreteNonParametric{T<:Real,P<:Real,Ts<:AbstractVector{T},Ps<:AbstractV
             (xs, allunique(xs), "support must contain only unique elements"),
         )
         sort_order = sortperm(xs)
-        new{T,P,Ts,Ps}(xs[sort_order], ps[sort_order])
+        xs_sorted = xs[sort_order]
+        ps_sorted = ps[sort_order]
+        if !(xs_sorted isa Ts && ps_sorted isa Ps) && issorted(xs)
+            # Indexing does not preserve the type of e.g. views, so keep the given vectors
+            # if they are already in order
+            xs_sorted = xs
+            ps_sorted = ps
+        end
+        new{T,P,Ts,Ps}(xs_sorted, ps_sorted)
     end
 end
 
