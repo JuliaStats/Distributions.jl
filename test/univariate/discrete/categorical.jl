@@ -124,6 +124,17 @@ end
     @test Categorical([0.5, 0.5]) ≈ Categorical([0.5f0, 0.5f0])
 end
 
+@testset "issue #2116" begin
+    p = [0.2, 0.3, 0.5]
+    for check_args in (true, false)
+        d = Categorical(view(p, :); check_args=check_args)
+        @test d isa Categorical{Float64,typeof(view(p, :))}
+        @test probs(d) == p
+        @test pdf.(d, 1:3) == pdf.(Categorical(p), 1:3)
+        @test rand(StableRNG(1), d, 5) == rand(StableRNG(1), Categorical(p), 5)
+    end
+end
+
 @testset "issue #832" begin
     priorities = collect(Float64, 1:1000)
     priorities[1:50] .= 1e8

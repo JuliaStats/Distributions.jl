@@ -214,3 +214,25 @@ end
     @test DiscreteNonParametric(1:2, [0.5, 0.5]) == DiscreteNonParametric([1, 2], [0.5f0, 0.5f0])
     @test DiscreteNonParametric(1:2, [0.5, 0.5]) ≈ DiscreteNonParametric([1, 2], [0.5f0, 0.5f0])
 end
+
+@testset "views (issue #2116)" begin
+    xs = [1.0, 2.0, 4.0]
+    ps = [0.2, 0.3, 0.5]
+    for check_args in (true, false)
+        d = DiscreteNonParametric(view(xs, :), view(ps, :); check_args=check_args)
+        @test d isa DiscreteNonParametric{Float64,Float64,typeof(view(xs, :)),typeof(view(ps, :))}
+        @test support(d) == xs
+        @test probs(d) == ps
+        @test d == DiscreteNonParametric(xs, ps)
+        @test pdf.(d, xs) == ps
+
+        d = DiscreteNonParametric(1:3, view(ps, :); check_args=check_args)
+        @test support(d) == 1:3
+        @test probs(d) == ps
+    end
+
+    # Unsorted support: still sorted, and copied, for vectors
+    d = DiscreteNonParametric([4.0, 1.0, 2.0], [0.5, 0.2, 0.3])
+    @test support(d) == xs
+    @test probs(d) == ps
+end
