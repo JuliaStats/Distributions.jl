@@ -132,22 +132,15 @@ struct NormalStats <: SufficientStats
     tw::Float64    # total sample weight
 end
 
-function suffstats(::Type{<:Normal}, x::AbstractArray{T}) where T<:Real
+# An integer sum can be as large as a sample value times the number of observations.
+_normal_sum(x::AbstractArray) = sum(x)
+_normal_sum(x::AbstractArray{T}) where {T<:Integer} = sum(x; init=widemul(zero(T), 0))
+
+function suffstats(::Type{<:Normal}, x::AbstractArray{<:Real})
     n = length(x)
-
-    # compute s
-    s = zero(T) + zero(T)
-    for i in eachindex(x)
-        s += x[i]
-    end
+    s = _normal_sum(x)
     m = s / n
-
-    # compute s2
-    s2 = zero(m)
-    for i in eachindex(x)
-        s2 += abs2(x[i] - m)
-    end
-
+    s2 = sum(xi -> abs2(xi - m), x; init=zero(m))
     NormalStats(s, m, s2, n)
 end
 
@@ -222,7 +215,7 @@ struct NormalKnownSigmaStats <: SufficientStats
 end
 
 function suffstats(g::NormalKnownSigma, x::AbstractArray{T}) where T<:Real
-    NormalKnownSigmaStats(g.σ, sum(x), Float64(length(x)))
+    NormalKnownSigmaStats(g.σ, _normal_sum(x), Float64(length(x)))
 end
 
 function suffstats(g::NormalKnownSigma, x::AbstractArray{T}, w::AbstractArray{T}) where T<:Real
