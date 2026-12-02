@@ -644,6 +644,11 @@ Soliton
 plotdensity(1:20, Soliton, (20, 10, 0.1), xlim=(0, 21), ylim=(0, 0.4)) # hide
 ```
 
+```@docs
+WalleniusNoncentralHypergeometric
+logpdf(::WalleniusNoncentralHypergeometric, ::Real)
+```
+
 ### Vectorized evaluation
 
 Vectorized computation and in-place vectorized computation have been deprecated.

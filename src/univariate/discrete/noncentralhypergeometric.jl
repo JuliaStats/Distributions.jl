@@ -224,6 +224,16 @@ end
 
 ## Wallenius' noncentral hypergeometric distribution
 
+"""
+    WalleniusNoncentralHypergeometric(ns, nf, n, ω)
+
+The number of successes in `n` draws without replacement from `ns` successes and `nf`
+failures. At each draw, each remaining success has weight `ω` and each remaining failure
+has weight one. Equal weights give a [`Hypergeometric`](@ref) distribution.
+
+See [Fog (2008), *Calculation Methods for Wallenius' Noncentral Hypergeometric
+Distribution*](https://doi.org/10.1080/03610910701790269) for the probability integral.
+"""
 struct WalleniusNoncentralHypergeometric{T<:Real} <: NoncentralHypergeometric{T}
     ns::Int    # number of successes in population
     nf::Int    # number of failures in population
@@ -267,16 +277,58 @@ entropy(d::WalleniusNoncentralHypergeometric) = 1
 
 testfd(d::WalleniusNoncentralHypergeometric) = d.ω^3
 
+"""
+    logpdf(d::WalleniusNoncentralHypergeometric, k::Real)
+
+Evaluate the log probability at `k` by numerical integration around the peak of the
+transformed integrand.
+"""
 function logpdf(d::WalleniusNoncentralHypergeometric, k::Real)
-    if insupport(d, k)
-        D = d.ω * (d.ns - k) + (d.nf - d.n + k)
-        f(t) = (1 - t^(d.ω / D))^k * (1 - t^(1 / D))^(d.n - k)
-        I, _ = quadgk(f, 0, 1)
-        return -log(d.ns + 1) - logbeta(d.ns - k + 1, k + 1) -
-            log(d.nf + 1) - logbeta(d.nf - d.n + k + 1, d.n - k + 1) + log(I)
-    else
-        return log(zero(k))
+    insupport(d, k) || return log(zero(k))
+    ω = first(promote(d.ω, k, 1.0))
+    # Quadrature nodes are real scalars even when the integrand carries derivatives.
+    T = typeof(eps(one(ω)))
+    k = T(k)
+    minimum(d) == maximum(d) && return zero(ω)
+    isinf(ω) && return k == maximum(d) ? zero(ω) : oftype(ω, -Inf)
+
+    m = d.n - k
+    logω = log(ω)
+    logD = logaddexp(logω + log(d.ns - k), log(d.nf - m))
+    a, b = logω - logD, -logD
+
+    # In the Wallenius integral, substitute t = exp(-exp(y)). Work in log space:
+    # log(1 - exp(-exp(v))) is v to working precision when exp(v) is small.
+    logeps = log(eps(T))
+    logmax = log(floatmax(T))
+    function logfactor(v)
+        v < logeps && return v
+        v > logmax && return zero(v)
+        return log1mexp(-exp(v))
     end
+    logkernel(y) = y - exp(y) + k * logfactor(a + y) + m * logfactor(b + y)
+
+    # At the peak, s = exp(y) solves s = 1 + k*r(s*ω/D) + m*r(s/D), with
+    # r(z) = z/expm1(z) in [0, 1]. Center and scale the integral at that peak.
+    function ratio(logz)
+        logz < logeps && return one(logz)
+        logz > logmax && return zero(logz)
+        z = exp(logz)
+        return exp(logz - z) / -expm1(-z)
+    end
+    score(s) = (1 - s) + k * ratio(a + log(s)) + m * ratio(b + log(s))
+    peak_s = find_zero(score, (one(ω), one(ω) + d.n), ITP())
+    center = log(peak_s)
+    scale = inv(sqrt(peak_s))
+    peak = logkernel(center)
+    function integrand(u)
+        y = center + scale * u
+        return y > logmax ? zero(y) : exp(logkernel(y) - peak)
+    end
+    I, _ = quadgk(integrand, T(-Inf), -one(T), zero(T), one(T), T(Inf))
+    return peak + log(scale * I) -
+        log(d.ns + one(ω)) - logbeta(d.ns - k + 1, k + 1) -
+        log(d.nf + one(ω)) - logbeta(d.nf - m + 1, m + 1)
 end
 
 cdf(d::WalleniusNoncentralHypergeometric, k::Integer) = integerunitrange_cdf(d, k)
