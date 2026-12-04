@@ -48,7 +48,11 @@ function _logpdf(d::Product, x::AbstractVector{<:Real})
     if isempty(dists)
         return sum(map(logpdf, dists, x))
     end
-    return sum(n -> logpdf(dists[n], x[n]), 1:length(d))
+    # we use pairwise summation (https://github.com/JuliaLang/julia/pull/31020)
+    # without allocations to compute `sum(logpdf.(dists, x))`. Summing
+    # `logpdf(dists[n], x[n])` over the indices is as fast, but quadratic under Zygote
+    broadcasted = Broadcast.broadcasted(logpdf, dists, x)
+    return sum(Broadcast.instantiate(broadcasted))
 end
 
 mean(d::Product) = mean.(d.v)
