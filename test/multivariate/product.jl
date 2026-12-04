@@ -107,4 +107,15 @@ end
     @test_throws DimensionMismatch logpdf(d, rand(1))
     @test_throws DimensionMismatch logpdf(d, rand(3))
 end
+
+@testset "no closure in `_logpdf`" begin
+    # A sum over the indices such as `sum(n -> logpdf(dists[n], x[n]), 1:length(d))` is as
+    # fast as the broadcast, but Zygote transforms the lowered code and differentiates
+    # the closure in quadratic time
+    constructs_closure(x) = false
+    constructs_closure(x::Expr) = x.head === :new || any(constructs_closure, x.args)
+    d = product_distribution(Poisson.(1.0:3.0))
+    code = only(code_lowered(Distributions._logpdf, (typeof(d), Vector{Float64}))).code
+    @test !any(constructs_closure, code)
+end
 end
