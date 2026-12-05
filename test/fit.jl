@@ -234,6 +234,18 @@ end
     end
 end
 
+@testset "Fitting a Normal to integer observations" begin
+    for x in (UInt16[40_000, 50_000], Int8[-100, -90])
+        xf = Float64.(x)
+        ss = suffstats(Normal, x)
+        @test ss.s == sum(xf)
+        @test ss.m == mean(xf)
+        @test ss.s2 == sum(abs2, xf .- mean(xf))
+        @test fit(Normal, x) == fit(Normal, xf)
+        @test fit_mle(Normal, x; sigma=1.0) == fit_mle(Normal, xf; sigma=1.0)
+    end
+end
+
 @testset "Testing fit for Normal with known moments" begin
     import Distributions.NormalKnownMu, Distributions.NormalKnownSigma
     μ = 11.3
