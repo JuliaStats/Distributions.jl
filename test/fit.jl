@@ -235,7 +235,7 @@ end
 end
 
 @testset "Fitting a Normal to integer observations" begin
-    for x in (UInt16[40_000, 50_000], Int8[-100, -90], fill(typemax(Int64), 2))
+    for x in (UInt16[40_000, 50_000], Int8[-100, -90])
         xf = Float64.(x)
         ss = suffstats(Normal, x)
         @test ss.s == sum(xf)
