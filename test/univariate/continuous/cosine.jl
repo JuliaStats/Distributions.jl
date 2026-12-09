@@ -19,4 +19,15 @@ using Distributions, Test
             @test @inferred(logccdf(d, xmax)) == -Inf
         end
     end
+
+    # the quantile is the smallest `x` with `cdf(d, x) ≥ p`, also where the computed cdf is flat
+    # at level `p` (#2125)
+    @testset "quantile" begin
+        for d in (Cosine(), Cosine(1.5), Cosine(2.0, 2.8))
+            for p in (1e-12, 0.1, 0.5, 0.9, 1 - 1e-12, prevfloat(1.0))
+                x = @inferred(quantile(d, p))
+                @test cdf(d, prevfloat(x)) < p ≤ cdf(d, x)
+            end
+        end
+    end
 end

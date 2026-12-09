@@ -15,7 +15,77 @@ function quantile_bisect(d::ContinuousUnivariateDistribution, p::Real, lx::T, rx
     # hand-rolled bisection, ITP uses a relative `xrtol = eps`, so it converges even for
     # brackets far from zero where an absolute tolerance is below the floating-point spacing
     # (#1611).
-    return find_zero(x -> cdf(d, x) - p, (lx, rx), ITP())
+    x = find_zero(x -> cdf(d, x) - p, (lx, rx), ITP())
+
+    # The quantile is the smallest `x` with `cdf(d, x) ≥ p`. The solver returns a point near
+    # where `cdf(d, x) - p` changes sign, or any point where it is exactly zero, which can be
+    # anywhere in a stretch where the cdf is flat at level `p` (#2125).
+    return _smallest_reaching(d, p, x, oftype(x, lx))
+end
+
+# The `y` of the type of `x` where `cdf(d, y) ≥ p` starts to hold, `cdf(d, prevfloat(y)) < p ≤
+# cdf(d, y)`, searched from `x`: first at the adjacent floating-point number, then in steps that
+# double, then by bisection. For a monotone cdf this is the smallest `y` with `cdf(d, y) ≥ p`.
+# The solver's bounds can be off by rounding, so the search may pass them. For `p = 0`, which
+# every point reaches, the lower bound is the answer, as `minimum(d)` is for `quantile(d, 0)`.
+function _smallest_reaching(d::ContinuousUnivariateDistribution, p::Real, x::Real, lo::Real)
+    p <= 0 && return lo
+    reaches(y) = cdf(d, y) >= p
+    step = iszero(x) ? eps(one(x)) : 2 * eps(x)
+    if reaches(x)
+        b = x
+        a = max(prevfloat(b), lo)
+        while reaches(a)
+            b = a
+            b <= lo && (lo = oftype(b, -Inf))
+            a = max(b - step, lo)
+            step += step
+        end
+    else
+        a = x
+        b = nextfloat(a)
+        while !reaches(b)
+            isinf(b) && throw(ArgumentError("cdf(d, x) < $p for every x"))
+            a = b
+            b = a + step
+            step += step
+        end
+    end
+    # here `cdf(d, a) < p ≤ cdf(d, b)`
+    while true
+        m = _middle(a, b)
+        (m <= a || m >= b) && return b
+        if reaches(m)
+            b = m
+        else
+            a = m
+        end
+    end
+end
+
+# A point between `a < b` that splits the floating-point numbers between them roughly in half, so
+# that bisection ends within about as many steps as the type has bits, as in Roots' `Bisection`:
+# zero if `a` and `b` have opposite signs, otherwise their midpoint in the order of the bits,
+# or, for other floating-point types, their geometric mean while they are far apart.
+function _middle(a::T, b::T) where {T<:Base.IEEEFloat}
+    a < 0 < b && return zero(T)
+    u, v = reinterpret(Unsigned, abs(a)), reinterpret(Unsigned, abs(b))
+    m = reinterpret(T, (u >> 1) + (v >> 1) + (u & v & one(u)))
+    return a < 0 ? -m : m
+end
+function _middle(a::T, b::T) where {T<:AbstractFloat}
+    a < 0 < b && return zero(T)
+    isinf(a) && return -floatmax(T)
+    isinf(b) && return floatmax(T)
+    iszero(a) && return nextfloat(a)
+    iszero(b) && return prevfloat(b)
+    x, y = minmax(abs(a), abs(b))
+    y > 4 * x && return copysign(sqrt(x) * sqrt(y), a)
+    return a / 2 + b / 2
+end
+function _middle(a::Real, b::Real)
+    a < 0 < b && return zero(a)
+    return a / 2 + b / 2
 end
 
 function quantile_bisect(d::ContinuousUnivariateDistribution, p::Real, lx::Real, rx::Real)
