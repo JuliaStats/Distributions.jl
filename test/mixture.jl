@@ -314,4 +314,66 @@ end
         @test isfinite(x)
         @test cdf(d, x) ≈ p
     end
+
+    # issue #2125: at a level where the cdf is flat across a gap between the components'
+    # supports, the quantile is the left end of the gap, however the mixture is written
+    @testset "quantile at a gap between the supports (#2125)" begin
+        u, v = Uniform(0, 1), Uniform(2, 3)
+        d = MixtureModel([u, v])
+        x = quantile(d, 0.5)
+        @test x == 1
+        @test cdf(d, prevfloat(x)) < 0.5 ≤ cdf(d, x)
+        @test median(d) == 1
+        # the same law written with three components
+        @test quantile(MixtureModel([Uniform(0, 0.5), Uniform(0.5, 1), v], [0.25, 0.25, 0.5]), 0.5) == 1
+        @test quantile(MixtureModel([u, v], [0.3, 0.7]), 0.3) == 1
+        @test quantile(MixtureModel([u, v], [1//5, 4//5]), 1//5) == 1
+        @test quantile(MixtureModel([u, v], [1//3, 2//3]), 1//3) == 1
+        # a positive density at the right end of the gap
+        @test quantile(MixtureModel([u, Uniform(2, 5)]), 0.5) == 1
+        # a distant component
+        @test quantile(MixtureModel([u, Uniform(2.0^54, 2.0^55)]), 0.5) == 1
+        # a component with zero weight inside the gap
+        @test quantile(MixtureModel([u, Uniform(1, 2), v], [0.5, 0.0, 0.5]), 0.5) == 1
+        # nested mixtures whose own supports span the gap
+        a, b = MixtureModel([u, v], [0.75, 0.25]), MixtureModel([u, v], [0.25, 0.75])
+        @test median(MixtureModel([a, b])) == 1
+        @test median(MixtureModel([MixtureModel([MixtureModel([d])])])) == 1
+        # an inner mixture with Float32 components and rational weights
+        a32 = MixtureModel([Uniform(-2f0, 1f0), Uniform(3f0, 6f0)], [1//3, 2//3])
+        @test quantile(MixtureModel(ContinuousUnivariateDistribution[a32, Uniform(9.5, 12.5)], [1//3, 2//3]), 1//3) == 6
+        # the solver can stop one float past the gap, where the cdf still rounds to 0.5
+        for r in (8.0, nextfloat(8.0))
+            @test median(MixtureModel([Uniform(-3, 1), Uniform(2, r)])) == 1
+        end
+        for T in (Float32, BigFloat)
+            dT = MixtureModel([Uniform(T(0), T(1)), Uniform(T(2), T(3))], T[0.5, 0.5])
+            @test @inferred(quantile(dT, T(1//2))) == 1
+            @test @inferred(median(dT)) == 1
+            @test quantile(dT, T(1//2)) isa T
+        end
+        # the end of the gap is rounded up to the type of the result
+        @test quantile(MixtureModel([Uniform(1//1, 1 + 1//2^25), Uniform(2//1, 3//1)]), 0.5f0) == nextfloat(1f0)
+        r = (2^24 + 1) // (2^24 + 3)
+        x32 = quantile(MixtureModel([Uniform(0//1, r), Uniform(2//1, 3//1)]), 0.5f0)
+        @test prevfloat(x32) < r ≤ x32
+        @test quantile(MixtureModel([Uniform(0//1, 1//3)], [1//1]), 1//1) == 1//3
+        # levels next to and away from the gap
+        @test quantile(d, prevfloat(0.5)) ≈ 1
+        @test quantile(d, nextfloat(0.5)) ≈ 2
+        @test quantile(MixtureModel([u, Uniform(2, 5)]), (2^55 + 1) // 2^56) ≈ 2
+        @test quantile(d, 0.25) ≈ 0.5
+        @test quantile(d, 0.75) ≈ 2.5
+        # the cdf jumps at the right end of the gap, past the level
+        c = MixtureModel(ContinuousUnivariateDistribution[Uniform(0.25, 1.25), censored(Uniform(0, 4); lower = 2.0)])
+        @test quantile(c, 0.75) == 2
+        # components with unbounded support leave no gap: the solver's result stands
+        n = MixtureModel([Normal(-1e6, 1), Normal(1e6, 1)])
+        @test quantile(n, 0.5) == Distributions.quantile_bisect(n, 0.5, -1e6, 1e6)
+        # a component's reported support can be wider than where its mass lies; the gap's left
+        # end is then not found
+        t = truncated(d; upper = 1.5)
+        xt = quantile(MixtureModel(ContinuousUnivariateDistribution[t, Uniform(3, 4)]), 0.5)
+        @test_broken xt == 1
+    end
 end

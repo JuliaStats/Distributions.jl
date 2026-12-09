@@ -450,7 +450,9 @@ componentwise_logpdf(d::MultivariateMixture, x::AbstractMatrix) = componentwise_
 function quantile(d::UnivariateMixture{Continuous}, p::Real)
     ps = probs(d)
     min_q, max_q = extrema(quantile(component(d, i), p) for (i, pi) in enumerate(ps) if pi > 0)
-    quantile_bisect(d, p, min_q, max_q)
+    x = quantile_bisect(d, p, min_q, max_q)
+    # when the components' quantiles agree, that value is the mixture's quantile
+    return min_q == max_q ? x : _gap_left_end(d, p, x)
 end
 
 # we also implement `median` since `median` is implemented more efficiently than
@@ -458,7 +460,66 @@ end
 function median(d::UnivariateMixture{Continuous})
     ps = probs(d)
     min_q, max_q = extrema(median(component(d, i)) for (i, pi) in enumerate(ps) if pi > 0)
-    quantile_bisect(d, 1//2, min_q, max_q)
+    x = quantile_bisect(d, 1//2, min_q, max_q)
+    return min_q == max_q ? x : _gap_left_end(d, 1//2, x)
+end
+
+# Where the components' supports leave a gap and the cdf equals `p` across it, every point of
+# the gap is a root of `cdf(d, x) - p`, and the bracketing solver returns whichever it reaches
+# first, or a point just past the gap where the cdf still rounds to `p`. The quantile is the
+# smallest `x` with `cdf(d, x) ≥ p`: the left end of the gap, if the weight of the components
+# before it reaches `p` (#2125). The left end is the largest right end of a support at or
+# before `x`, provided no support continues past it.
+function _gap_left_end(d::UnivariateMixture{Continuous}, p::Real, x::Real)
+    left = _support_end_before(d, x)
+    left === nothing && return x
+    mass = _mass_before(d, left)
+    (mass === nothing || mass < p) && return x
+    # the smallest value of the type of `x` at or above `left`
+    y = convert(typeof(x), left)
+    while y < left
+        y = nextfloat(y)
+    end
+    return min(x, y)
+end
+
+# The largest right end at or before `x` of the support of a component with positive weight,
+# or `nothing`. A component that is itself a mixture is searched through its components, since
+# its own `maximum` does not show a gap inside it.
+function _support_end_before(d::UnivariateMixture, x::Real)
+    left = nothing
+    for (i, w) in enumerate(probs(d))
+        iszero(w) && continue
+        c = component(d, i)
+        hi = c isa UnivariateMixture ? _support_end_before(c, x) : maximum(c)
+        if hi !== nothing && hi <= x && (left === nothing || hi > left)
+            left = hi
+        end
+    end
+    return left
+end
+
+# The total weight of the components with positive weight whose supports end at or before
+# `y`, or `nothing` if the support of one of them continues past `y`. When no support
+# continues past `y`, every other support starts after it, so the total is `cdf(d, y)`. It is
+# summed in the type of the weights, which keeps rational weights exact.
+function _mass_before(d::UnivariateMixture, y::Real)
+    ps = probs(d)
+    mass = zero(eltype(ps))
+    for (i, w) in enumerate(ps)
+        iszero(w) && continue
+        c = component(d, i)
+        if c isa UnivariateMixture
+            m = _mass_before(c, y)
+            m === nothing && return nothing
+            mass += w * m
+        else
+            lo, hi = minimum(c), maximum(c)
+            lo <= y < hi && return nothing
+            hi <= y && (mass += w)
+        end
+    end
+    return mass
 end
 
 ## Sampling
