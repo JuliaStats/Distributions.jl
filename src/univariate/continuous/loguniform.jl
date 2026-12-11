@@ -17,7 +17,7 @@ struct LogUniform{T<:Real} <: ContinuousUnivariateDistribution
 end
 
 function LogUniform(a::T, b::T; check_args::Bool=true) where {T <: Real}
-    @check_args LogUniform (0 < a < b)
+    @check_args LogUniform ((; a, b), 0 < a < b, "a and b must satisfy 0 < a < b")
     LogUniform{T}(a, b)
 end
 
@@ -30,7 +30,7 @@ Base.minimum(d::LogUniform) = d.a
 Base.maximum(d::LogUniform) = d.b
 
 #### Parameters
-params(d::LogUniform) = (d.a, d.b)
+namedparams(d::LogUniform) = (; d.a, d.b)
 partype(::LogUniform{T}) where {T<:Real} = T
 
 #### Statistics

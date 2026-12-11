@@ -43,12 +43,12 @@ end
 #  -----------------------------------------------------------------------------
 
 function Wishart(df::T, S::AbstractPDMat{T}) where T<:Real
-    df > 0 || throw(ArgumentError("df must be positive. got $(df)."))
+    df > 0 || throw(DomainError(df, "Wishart: df must be positive."))
     p = size(S, 1)
     singular = df <= p - 1
     if singular
         isinteger(df) || throw(
-            ArgumentError("df of a singular Wishart distribution must be an integer (got $df)")
+            DomainError(df, "Wishart: df of a singular Wishart distribution must be an integer.")
         )
     end
     rnk::Integer = ifelse(singular, df, p)
@@ -64,12 +64,6 @@ end
 
 Wishart(df::Real, S::Matrix) = Wishart(df, PDMat(S))
 Wishart(df::Real, S::Cholesky) = Wishart(df, PDMat(S))
-
-#  -----------------------------------------------------------------------------
-#  REPL display
-#  -----------------------------------------------------------------------------
-
-show(io::IO, d::Wishart) = show_multline(io, d, [(:df, d.df), (:S, d.S)])
 
 #  -----------------------------------------------------------------------------
 #  Conversion
@@ -103,7 +97,7 @@ end
 size(d::Wishart) = size(d.S)
 
 rank(d::Wishart) = d.rank
-params(d::Wishart) = (d.df, d.S)
+namedparams(d::Wishart) = (; d.df, d.S)
 @inline partype(d::Wishart{T}) where {T<:Real} = T
 
 mean(d::Wishart) = d.df * Matrix(d.S)

@@ -51,7 +51,7 @@ Base.convert(::Type{NoncentralChisq{T}}, d::NoncentralChisq{T}) where {T<:Real} 
 
 ### Parameters
 
-params(d::NoncentralChisq) = (d.ν, d.λ)
+namedparams(d::NoncentralChisq) = (; d.ν, d.λ)
 @inline partype(d::NoncentralChisq{T}) where {T<:Real} = T
 
 
@@ -79,6 +79,7 @@ end
 
 @_delegate_statsfuns NoncentralChisq nchisq ν λ
 
-# TODO: remove RFunctions dependency
-@rand_rdist(NoncentralChisq)
-rand(d::NoncentralChisq) = StatsFuns.RFunctions.nchisqrand(d.ν, d.λ)
+function rand(rng::AbstractRNG, d::NoncentralChisq)
+    J = rand(rng, Poisson(d.λ/2))
+    return rand(rng, Chisq(d.ν + 2 * J))
+end

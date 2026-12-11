@@ -29,7 +29,7 @@ Base.convert(::Type{NoncentralBeta{T}}, d::NoncentralBeta{T}) where {T<:Real} = 
 
 ### Parameters
 
-params(d::NoncentralBeta) = (d.α, d.β, d.λ)
+namedparams(d::NoncentralBeta) = (; d.α, d.β, d.λ)
 partype(::NoncentralBeta{T}) where {T} = T
 
 
@@ -39,19 +39,8 @@ partype(::NoncentralBeta{T}) where {T} = T
 
 @_delegate_statsfuns NoncentralBeta nbeta α β λ
 
-# TODO: remove RFunctions dependency once NoncentralChisq has its removed
-@rand_rdist(NoncentralBeta)
-
-function rand(d::NoncentralBeta)
-    β = d.β
-    a = rand(NoncentralChisq(2d.α, β))
-    b = rand(Chisq(2β))
-    a / (a + b)
-end
-
 function rand(rng::AbstractRNG, d::NoncentralBeta)
-    β = d.β
-    a = rand(rng, NoncentralChisq(2d.α, β))
-    b = rand(rng, Chisq(2β))
+    a = rand(rng, NoncentralChisq(2d.α, d.λ))
+    b = rand(rng, Chisq(2d.β))
     a / (a + b)
 end

@@ -30,7 +30,7 @@ struct Uniform{T<:Real} <: ContinuousUnivariateDistribution
 end
 
 function Uniform(a::T, b::T; check_args::Bool=true) where {T <: Real}
-    @check_args Uniform (a < b)
+    @check_args Uniform ((; a, b), a < b, "a must be less than b")
     return Uniform{T}(a, b)
 end
 
@@ -47,7 +47,7 @@ Base.convert(::Type{Uniform{T}}, d::Uniform{T}) where {T<:Real} = d
 
 #### Parameters
 
-params(d::Uniform) = (d.a, d.b)
+namedparams(d::Uniform) = (; d.a, d.b)
 partype(::Uniform{T}) where {T<:Real} = T
 
 location(d::Uniform) = d.a

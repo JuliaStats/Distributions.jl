@@ -49,9 +49,9 @@ end
 
 function MatrixTDist(ν::T, M::AbstractMatrix{T}, Σ::AbstractPDMat{T}, Ω::AbstractPDMat{T}) where T <: Real
     n, p = size(M)
-    0 < ν < Inf || throw(ArgumentError("degrees of freedom must be positive and finite."))
-    n == size(Σ, 1) || throw(ArgumentError("Number of rows of M must equal dim of Σ."))
-    p == size(Ω, 1) || throw(ArgumentError("Number of columns of M must equal dim of Ω."))
+    0 < ν < Inf || throw(DomainError(ν, "MatrixTDist: degrees of freedom must be positive and finite."))
+    n == size(Σ, 1) || throw(DimensionMismatch("MatrixTDist: number of rows of M must equal dim of Σ."))
+    p == size(Ω, 1) || throw(DimensionMismatch("MatrixTDist: number of columns of M must equal dim of Ω."))
     logc0 = matrixtdist_logc0(Σ, Ω, ν)
     R = Base.promote_eltype(T, logc0)
     prom_M = convert(AbstractArray{R}, M)
@@ -68,12 +68,6 @@ end
 MatrixTDist(ν::Real, M::AbstractMatrix, Σ::Union{AbstractMatrix, LinearAlgebra.Cholesky}, Ω::Union{AbstractMatrix, LinearAlgebra.Cholesky}) = MatrixTDist(ν, M, PDMat(Σ), PDMat(Ω))
 MatrixTDist(ν::Real, M::AbstractMatrix, Σ::AbstractPDMat, Ω::Union{AbstractMatrix, LinearAlgebra.Cholesky}) = MatrixTDist(ν, M, Σ, PDMat(Ω))
 MatrixTDist(ν::Real, M::AbstractMatrix, Σ::Union{AbstractMatrix, LinearAlgebra.Cholesky}, Ω::AbstractPDMat) = MatrixTDist(ν, M, PDMat(Σ), Ω)
-
-#  -----------------------------------------------------------------------------
-#  REPL display
-#  -----------------------------------------------------------------------------
-
- show(io::IO, d::MatrixTDist) = show_multline(io, d, [(:ν, d.ν), (:M, d.M), (:Σ, Matrix(d.Σ)), (:Ω, Matrix(d.Ω))])
 
 #  -----------------------------------------------------------------------------
 #  Conversion
@@ -118,7 +112,7 @@ cov(d::MatrixTDist, ::Val{false}) = ((n, p) = size(d); reshape(cov(d), n, p, n, 
 
 var(d::MatrixTDist) = d.ν <= 2 ? throw(ArgumentError("var only defined for df > 2")) : reshape(diag(cov(d)), size(d))
 
-params(d::MatrixTDist) = (d.ν, d.M, d.Σ, d.Ω)
+namedparams(d::MatrixTDist) = (; d.ν, d.M, d.Σ, d.Ω)
 
 @inline partype(d::MatrixTDist{T}) where {T <: Real} = T
 

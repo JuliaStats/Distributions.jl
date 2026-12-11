@@ -55,7 +55,7 @@ Base.convert(::Type{Skellam{T}}, d::Skellam{T}) where {T<:Real} = d
 
 #### Parameters
 
-params(d::Skellam) = (d.μ1, d.μ2)
+namedparams(d::Skellam) = (; d.μ1, d.μ2)
 partype(::Skellam{T}) where {T} = T
 
 
@@ -75,7 +75,8 @@ kurtosis(d::Skellam) = 1 / var(d)
 function logpdf(d::Skellam, x::Real)
     μ1, μ2 = params(d)
     if insupport(d, x)
-        return - (μ1 + μ2) + (x/2) * log(μ1/μ2) + log(besseli(x, 2*sqrt(μ1)*sqrt(μ2)))
+        besselarg =  2*sqrt(μ1*μ2)
+        return - (μ1 + μ2) + xlogy(x/2, μ1/μ2) + besselarg + log(besselix(x, besselarg))
     else
         return one(x) / 2 * log(zero(μ1/μ2))
     end
@@ -83,7 +84,7 @@ end
 
 function mgf(d::Skellam, t::Real)
     μ1, μ2 = params(d)
-    exp(μ1 * (exp(t) - 1) + μ2 * (exp(-t) - 1))
+    exp(μ1 * expm1(t) + μ2 * expm1(-t))
 end
 
 function cf(d::Skellam, t::Real)

@@ -43,7 +43,7 @@ Base.convert(::Type{Poisson{T}}, d::Poisson{T}) where {T<:Real} = d
 
 ### Parameters
 
-params(d::Poisson) = (d.λ,)
+namedparams(d::Poisson) = (; d.λ)
 partype(::Poisson{T}) where {T} = T
 
 rate(d::Poisson) = d.λ
@@ -99,7 +99,7 @@ end
 
 function mgf(d::Poisson, t::Real)
     λ = rate(d)
-    return exp(λ * (exp(t) - 1))
+    return exp(λ * expm1(t))
 end
 cgf(d::Poisson, t) = mean(d) * expm1(t)
 
@@ -135,7 +135,8 @@ fit_mle(::Type{<:Poisson}, ss::PoissonStats) = Poisson(ss.sx / ss.tw)
 
 ## samplers
 
-const poissonsampler_threshold = 6
+# PoissonADSampler is biased for μ < 10
+const poissonsampler_threshold = 10
 
 function sampler(d::Poisson)
     if rate(d) < poissonsampler_threshold

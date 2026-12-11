@@ -36,7 +36,7 @@ end
 #  -----------------------------------------------------------------------------
 
 function MatrixBeta(p::Int, n1::Real, n2::Real)
-    p > 0 || throw(ArgumentError("dim must be positive: got $(p)."))
+    p > 0 || throw(DomainError(p, "MatrixBeta: dim must be positive."))
     logc0 = matrixbeta_logc0(p, n1, n2)
     T = Base.promote_eltype(n1, n2, logc0)
     Ip = ScalMat(p, one(T))
@@ -44,12 +44,6 @@ function MatrixBeta(p::Int, n1::Real, n2::Real)
     W2 = Wishart(T(n2), Ip)
     MatrixBeta{T, typeof(W1)}(W1, W2, T(logc0))
 end
-
-#  -----------------------------------------------------------------------------
-#  REPL display
-#  -----------------------------------------------------------------------------
-
- show(io::IO, d::MatrixBeta) = show_multline(io, d, [(:n1, d.W1.df), (:n2, d.W2.df)])
 
 #  -----------------------------------------------------------------------------
 #  Conversion
@@ -78,7 +72,7 @@ rank(d::MatrixBeta) = size(d, 1)
 
 insupport(d::MatrixBeta, U::AbstractMatrix) = isreal(U) && size(U) == size(d) && isposdef(U) && isposdef(I - U)
 
-params(d::MatrixBeta) = (size(d, 1), d.W1.df, d.W2.df)
+namedparams(d::MatrixBeta) = (p = size(d, 1), n1 = d.W1.df, n2 = d.W2.df)
 
 mean(d::MatrixBeta) = ((p, n1, n2) = params(d); Matrix((n1 / (n1 + n2)) * I, p, p))
 

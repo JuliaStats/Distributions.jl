@@ -54,7 +54,7 @@ Base.convert(::Type{Normal{T}}, d::Normal{T}) where {T<:Real} = d
 
 #### Parameters
 
-params(d::Normal) = (d.μ, d.σ)
+namedparams(d::Normal) = (; d.μ, d.σ)
 @inline partype(d::Normal{T}) where {T<:Real} = T
 
 location(d::Normal) = d.μ
@@ -210,7 +210,7 @@ struct NormalKnownSigma <: IncompleteDistribution
     σ::Float64
 
     function NormalKnownSigma(σ::Float64)
-        σ > 0 || throw(ArgumentError("σ must be a positive value."))
+        σ > 0 || throw(DomainError(σ, "NormalKnownSigma: σ must be a positive value."))
         new(σ)
     end
 end

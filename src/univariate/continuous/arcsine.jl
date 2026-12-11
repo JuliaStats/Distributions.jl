@@ -32,7 +32,7 @@ struct Arcsine{T<:Real} <: ContinuousUnivariateDistribution
 end
 
 function Arcsine(a::T, b::T; check_args::Bool=true) where {T <: Real}
-    @check_args Arcsine a < b
+    @check_args Arcsine ((; a, b), a < b, "a must be less than b")
     return Arcsine{T}(a, b)
 end
 
@@ -54,7 +54,7 @@ Base.convert(::Type{Arcsine{T}}, d::Arcsine{T}) where {T<:Real} = d
 
 location(d::Arcsine) = d.a
 scale(d::Arcsine) = d.b - d.a
-params(d::Arcsine) = (d.a, d.b)
+namedparams(d::Arcsine) = (; d.a, d.b)
 partype(::Arcsine{T}) where {T} = T
 
 
