@@ -15,7 +15,31 @@ function quantile_bisect(d::ContinuousUnivariateDistribution, p::Real, lx::T, rx
     # hand-rolled bisection, ITP uses a relative `xrtol = eps`, so it converges even for
     # brackets far from zero where an absolute tolerance is below the floating-point spacing
     # (#1611).
-    return find_zero(x -> cdf(d, x) - p, (lx, rx), ITP())
+    #
+    # An exact zero of `cdf(d, x) - p` can lie anywhere in a stretch where the cdf is flat at
+    # level `p`, but the quantile `inf{x : cdf(d, x) ≥ p}` is its left end (#2125). So `f`
+    # counts an exact zero as positive, as if solving at a level just below `p`, and ITP
+    # searches towards the left end. Within Roots' tolerances and its iteration limit, it can
+    # stop inside the stretch when the bracket is narrow.
+    #
+    # Where `p` is not a float, `cdf(d, x) - p` can round to zero although `cdf(d, x) < p`, and
+    # such a zero counts as negative. An exact zero at an end of the bracket is kept, since `f`
+    # would otherwise have no sign change: `a` and `b` are the ends at which Roots evaluates
+    # `f`. For `p = 0` and `p = 1` the answers are the ends of the bracket.
+    # `floatmin(typeof(y))` is a plain number for a `ForwardDiff.Dual` on some versions of
+    # ForwardDiff, hence `oftype`.
+    iszero(p) && return middle(lx)
+    isone(p) && return middle(rx)
+    a = isinf(lx) ? nextfloat(float(lx)) : float(lx)
+    b = isinf(rx) ? prevfloat(float(rx)) : float(rx)
+    function f(x)
+        c = cdf(d, x)
+        y = c - p
+        iszero(y) || return y
+        ε = oftype(y, floatmin(typeof(y)))
+        return c < p ? (x < b ? -ε : y) : (x > a ? ε : y)
+    end
+    return find_zero(f, (lx, rx), ITP())
 end
 
 function quantile_bisect(d::ContinuousUnivariateDistribution, p::Real, lx::Real, rx::Real)
