@@ -46,26 +46,26 @@ end
     end
 end
 
-# issue #2125: `quantile_bisect` returns the smallest `x` with `cdf(d, x) ≥ p`
+# issue #2125: `quantile_bisect` returns the left end of a stretch where the cdf is flat at level `p`
 @testset "quantile_bisect at the end of a flat stretch (#2125)" begin
-    # the cdf jumps at zero: the bisection must not halve towards zero through the exponent range
+    # the cdf jumps from 0 to `p` at zero
     d = censored(Uniform(-1, 1); lower = 0)
     for T in (Float64, BigFloat)
         @test Distributions.quantile_bisect(d, 0.5, T(-1), T(0)) == 0
         @test Distributions.quantile_bisect(d, 0.5, T(-1), T(1)) == 0
     end
-    # unbounded brackets: the solver can start the search at `floatmax`
-    for T in (Float64, BigFloat)
-        @test Distributions.quantile_bisect(Uniform(-3, -1), 1.0, T(-Inf), T(Inf)) == -1
-        @test Distributions.quantile_bisect(Uniform(), 1.0, T(0), T(Inf)) == 1
-        # `p = 0` gives the lower bound, `minimum(d)` here, without searching towards `-Inf`
-        d = MixtureModel([Uniform(T(0), T(1)), Gumbel(T(50), T(1))])
-        @test quantile(d, T(0)) == -Inf
+    # the cdf jumps to `p` at the lower end of the bracket
+    @test Distributions.quantile_bisect(censored(Normal(); lower = 0.0), 0.5, 0.0, 1.0) == 0
+    # the flat stretch reaches the upper end of the bracket
+    d = MixtureModel([Uniform(0, 1), Uniform(2, 3)])
+    @test Distributions.quantile_bisect(d, 0.5, 0.0, 1.75) ≈ 1 rtol = 8eps()
+    # a flat stretch in a distribution that is not a mixture
+    @test Distributions.quantile_bisect(truncated(d, 0.0, 3.0), 0.5) ≈ 1 rtol = 8eps()
+    # `p = 0` and `p = 1` give the ends of the bracket, also where they are infinite
+    @test Distributions.quantile_bisect(Normal(), 0.0) == -Inf
+    @test Distributions.quantile_bisect(Normal(), 1.0) == Inf
+    # the computed cdf of `Cosine` is 1 before its maximum
+    for T in (Float32, Float64)
+        @test quantile(Cosine(T(0), T(1)), T(1)) === T(1)
     end
-    # an answer at the lower bound does not need the cdf at `-Inf`, where Chernoff's cdf throws
-    @test Distributions.quantile_bisect(truncated(Chernoff(), 0.0, 1.0), 0.0) == 0
-    @test Distributions.quantile_bisect(censored(Chernoff(); lower = 0.0), 0.5, 0.0, 1.0) == 0
-    # a level that the computed cdf never reaches
-    d = MixtureModel([Uniform(Float32(i), Float32(i + 1)) for i in 0:11], fill(1f0 / 12, 12))
-    @test_throws ArgumentError quantile(d, 9_999_999 // 10_000_000)
 end

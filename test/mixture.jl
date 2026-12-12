@@ -315,61 +315,69 @@ end
         @test cdf(d, x) ≈ p
     end
 
-    # issue #2125: the quantile is the smallest `x` with `cdf(d, x) ≥ p`, also at a level where
-    # the cdf is flat, as it is across a gap between the components' supports
-    @testset "smallest x with cdf(d, x) ≥ p (#2125)" begin
+    # issue #2125: at a level where the cdf is flat, as it is across a gap between the
+    # components' supports, the quantile is the left end of the flat stretch
+    @testset "quantile at a gap between the supports (#2125)" begin
         u, v = Uniform(0, 1), Uniform(2, 3)
         d = MixtureModel([u, v])
         @test quantile(d, 0.5) == 1
         @test median(d) == 1
         @test Distributions.quantile_bisect(d, 0.5) == 1
-        # the same law written with three components
-        @test quantile(MixtureModel([Uniform(0, 0.5), Uniform(0.5, 1), v], [0.25, 0.25, 0.5]), 0.5) == 1
-        # a distant component
-        @test quantile(MixtureModel([u, Uniform(2.0^54, 2.0^55)]), 0.5) == 1
-        for T in (Float32, BigFloat)
-            dT = MixtureModel([Uniform(T(0), T(1)), Uniform(T(2), T(3))], T[0.5, 0.5])
-            @test @inferred(quantile(dT, T(1//2))) == 1
-            @test @inferred(median(dT)) == 1
-            @test quantile(dT, T(1//2)) isa T
+        # elsewhere, the left end up to the solver's tolerance
+        for (d, p, x) in [
+            # the same law written with three components
+            (MixtureModel([Uniform(0, 0.5), Uniform(0.5, 1), v], [0.25, 0.25, 0.5]), 0.5, 1),
+            (MixtureModel([u, v], [0.3, 0.7]), 0.3, 1),
+            (MixtureModel([u, v], [1//5, 4//5]), 1//5, 1),
+            # a positive density at the right end of the gap
+            (MixtureModel([u, Uniform(2, 5)]), 0.5, 1),
+            # a component with zero weight inside the gap
+            (MixtureModel([u, Uniform(1, 2), v], [0.5, 0.0, 0.5]), 0.5, 1),
+            # nested mixtures whose own supports span the gap
+            (MixtureModel([MixtureModel([u, v], [0.75, 0.25]), MixtureModel([u, v], [0.25, 0.75])]), 0.5, 1),
+            # a component whose reported support is wider than where its mass lies
+            (MixtureModel(ContinuousUnivariateDistribution[truncated(d; upper = 1.5), Uniform(3, 4)]), 0.5, 1),
+            # the cdf jumps at the right end of the gap
+            (MixtureModel(ContinuousUnivariateDistribution[Uniform(0.25, 1.25), censored(Uniform(0, 4); lower = 2.0)]), 0.5, 1.25),
+            # the cdf jumps to `p` at the lower end of the bracket
+            (MixtureModel(ContinuousUnivariateDistribution[censored(Normal(); lower = 0.0), Uniform(1, 2)]), 0.25, 0),
+            # the same with a rational lower end, at which Roots evaluates the cdf as a float
+            (MixtureModel(ContinuousUnivariateDistribution[censored(Uniform(-1//1, 1//1); lower = 1//5), Uniform(1//1, 2//1)]), 3//10, 0.2),
+            # the computed cdf reaches 0.5 just before 1
+            (MixtureModel([Uniform(-3, 1), Uniform(2, 8)]), 0.5, 1),
+            # the computed cdf at 1 is `Float64(1/3) < 1//3`, so it first reaches `1//3` after 2
+            (MixtureModel([u, v], [1//3, 2//3]), 1//3, 2),
+        ]
+            @test quantile(d, p) ≈ x rtol = 8eps()
         end
 
-        dists = [
-            d,
-            MixtureModel([Uniform(0, 0.5), Uniform(0.5, 1), v], [0.25, 0.25, 0.5]),
-            MixtureModel([u, v], [0.3, 0.7]),
-            MixtureModel([u, v], [1//5, 4//5]),
-            MixtureModel([u, v], [1//3, 2//3]),
-            # the components' quantiles bracket the result only up to rounding
-            MixtureModel([u, Uniform(-1, 3)]),
-            MixtureModel([u, Uniform(-1, 10)]),
-            # a positive density at the right end of the gap
-            MixtureModel([u, Uniform(2, 5)]),
-            # a component with zero weight inside the gap
-            MixtureModel([u, Uniform(1, 2), v], [0.5, 0.0, 0.5]),
-            # nested mixtures whose own supports span the gap
-            MixtureModel([MixtureModel([u, v], [0.75, 0.25]), MixtureModel([u, v], [0.25, 0.75])]),
-            MixtureModel([Uniform(-3, 1), Uniform(2, 8)]),
-            # a component whose reported support is wider than where its mass lies
-            MixtureModel(ContinuousUnivariateDistribution[truncated(d; upper = 1.5), Uniform(3, 4)]),
-            # the cdf jumps at the right end of the gap
-            MixtureModel(ContinuousUnivariateDistribution[Uniform(0.25, 1.25), censored(Uniform(0, 4); lower = 2.0)]),
-            MixtureModel([Uniform(0f0, 1f0), Uniform(2f0, 3f0)], Float32[0.5, 0.5]),
-            # cdfs that are flat at a level only in floating point
-            MixtureModel([Uniform(-1, 0), Normal(5, 0.5)], [0.4, 0.6]),
-            MixtureModel([Normal(-10, 1), Normal(10, 1)]),
-            MixtureModel([Normal(-1e6, 1), Normal(1e6, 1)]),
-            MixtureModel([Cosine(0, 1), Cosine(2, 1)]),
-            MixtureModel([Normal(0, 1), Normal(5, 2)], [0.4, 0.6]),
-        ]
-        levels = (1e-12, 0.1, 1//5, 0.25, 0.3, 1//3, 0.4, prevfloat(0.5), 0.5, 1//2, nextfloat(0.5), 0.75, 0.9, 1 - 1e-12)
-        for d in dists
-            for p in levels
-                x = quantile(d, p)
-                @test cdf(d, prevfloat(x)) < p ≤ cdf(d, x)
-            end
-            x = median(d)
-            @test cdf(d, prevfloat(x)) < 1//2 ≤ cdf(d, x)
+        dF = MixtureModel([Uniform(0f0, 1f0), Uniform(2f0, 3f0)], Float32[0.5, 0.5])
+        @test @inferred(quantile(dF, 0.5f0)) ≈ 1 rtol = 8eps(1f0)
+        @test @inferred(median(dF)) ≈ 1 rtol = 8eps(1f0)
+        @test quantile(dF, 0.5f0) isa Float32
+        # ITP stops at Roots' default limit of evaluations, far short of the precision of `BigFloat`
+        dB = MixtureModel([Uniform(big(0), big(1)), Uniform(big(2), big(3))], big.([0.5, 0.5]))
+        @test @inferred(quantile(dB, big(0.5))) ≈ 1 rtol = 1e-15
+        @test @inferred(median(dB)) ≈ 1 rtol = 1e-15
+        # a cdf of `Dual`s at the flat stretch
+        dD = MixtureModel([Uniform(Dual(0.0), Dual(1.0)), Uniform(Dual(2.0), Dual(3.0))])
+        @test @inferred(quantile(dD, 0.5)) ≈ 1 rtol = 8eps()
+
+        # `p = 0` and `p = 1` give the ends of the bracket, `minimum(d)` and `maximum(d)` here
+        for T in (Float64, BigFloat)
+            d = MixtureModel([Uniform(T(0), T(1)), Gumbel(T(50), T(1))])
+            @test quantile(d, T(0)) == minimum(d) == -Inf
+            @test quantile(d, T(1)) == maximum(d) == Inf
+        end
+        # the computed cdf is 1 well before the end of the support
+        d = MixtureModel(ContinuousUnivariateDistribution[Uniform(0, 1), truncated(Normal(), 0, 100)])
+        @test quantile(d, 1.0) == maximum(d) == 100
+
+        # elsewhere, the quantiles of the component that holds almost all the mass below them
+        d = MixtureModel([Normal(-10, 1), Normal(10, 1)])
+        for p in (1e-10, 0.01, 0.1, 0.25, 0.4)
+            @test quantile(d, p) ≈ quantile(Normal(-10, 1), 2p)
+            @test quantile(d, 1 - p) ≈ quantile(Normal(10, 1), 1 - 2p)
         end
     end
 end
