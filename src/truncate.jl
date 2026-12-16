@@ -41,41 +41,60 @@ function truncated(
     return truncated(d, lower, upper)
 end
 function truncated(d::UnivariateDistribution, ::Nothing, u::Real)
-    # (log)ucdf = (log)tp = (log) P(X ≤ u) where X ~ d
-    logucdf = logtp = logcdf(d, u)
+    # (log)tp = (log) P(X ≤ u) where X ~ d
+    loguccdf = logccdf(d, u)
+    logucdf = logtp = _logucdf(d, u, loguccdf)
     ucdf = tp = exp(logucdf)
 
-    Truncated(d, nothing, promote(u, oftype(ucdf, -Inf), zero(ucdf), ucdf, tp, logtp)...)
+    u, args... = promote(
+        u, oftype(logucdf, -Inf), zero(logucdf), logucdf, loguccdf, zero(ucdf), ucdf, tp, logtp,
+    )
+    Truncated(d, nothing, u, args...)
 end
 function truncated(d::UnivariateDistribution, l::Real, ::Nothing)
-    # (log)lcdf = (log) P(X < l) where X ~ d
+    # (log)tp = (log) P(X ≥ l) where X ~ d
     loglcdf = _logcdf_noninclusive(d, l)
+    loglccdf = logtp = _loglccdf(d, l, loglcdf)
     lcdf = exp(loglcdf)
-
-    # (log)tp = (log) P(l ≤ X) where X ∼ d
-    logtp = log1mexp(loglcdf)
     tp = exp(logtp)
 
-    l, loglcdf, lcdf, ucdf, tp, logtp = promote(l, loglcdf, lcdf, one(lcdf), tp, logtp)
-    Truncated(d, l, nothing, loglcdf, lcdf, ucdf, tp, logtp)
+    l, args... = promote(
+        l, loglcdf, loglccdf, zero(loglcdf), oftype(loglcdf, -Inf), lcdf, one(lcdf), tp, logtp,
+    )
+    Truncated(d, l, nothing, args...)
 end
 truncated(d::UnivariateDistribution, ::Nothing, ::Nothing) = d
 function truncated(d::UnivariateDistribution, l::T, u::T) where {T <: Real}
     l <= u || error("the lower bound must be less or equal than the upper bound")
 
-    # (log)lcdf = (log) P(X < l) where X ~ d
     loglcdf = _logcdf_noninclusive(d, l)
+    loglccdf = _loglccdf(d, l, loglcdf)
     lcdf = exp(loglcdf)
 
-    # (log)ucdf = (log) P(X ≤ u) where X ~ d
-    logucdf = logcdf(d, u)
+    loguccdf = logccdf(d, u)
+    logucdf = _logucdf(d, u, loguccdf)
     ucdf = exp(logucdf)
 
-    # (log)tp = (log) P(l ≤ X ≤ u) where X ∼ d
-    logtp = logsubexp(loglcdf, logucdf)
+    # (log)tp = (log) P(l ≤ X ≤ u) where X ~ d
+    # If `l` is above the median, P(X ≤ u) - P(X < l) cancels
+    logtp = if loglcdf < -logtwo
+        logsubexp(loglcdf, logucdf)
+    else
+        logsubexp(loglccdf, loguccdf)
+    end
     tp = exp(logtp)
 
-    Truncated(d, promote(l, u, loglcdf, lcdf, ucdf, tp, logtp)...)
+    Truncated(d, promote(l, u, loglcdf, loglccdf, logucdf, loguccdf, lcdf, ucdf, tp, logtp)...)
+end
+
+# log P(X ≥ l) and log P(X ≤ u) where X ~ d, given the log of the complementary probability.
+# The complement is inaccurate if that probability is close to one, and its derivatives can be NaN if
+# it is zero. Usually neither is the case, and each bound requires only one evaluation of `d`.
+function _loglccdf(d::UnivariateDistribution, l::Real, loglcdf::Real)
+    return -Inf < loglcdf < -logtwo ? log1mexp(loglcdf) : _logccdf_inclusive(d, l)
+end
+function _logucdf(d::UnivariateDistribution, u::Real, loguccdf::Real)
+    return -Inf < loguccdf < -logtwo ? log1mexp(loguccdf) : logcdf(d, u)
 end
 
 """
@@ -91,14 +110,23 @@ struct Truncated{D<:UnivariateDistribution, S<:ValueSupport, T<: Real, TL<:Union
     lower::TL     # lower bound
     upper::TU     # upper bound
     loglcdf::T    # log-cdf of lower bound (exclusive): log P(X < lower)
+    loglccdf::T   # log-ccdf of lower bound (inclusive): log P(X ≥ lower)
+    logucdf::T    # log-cdf of upper bound (inclusive): log P(X ≤ upper)
+    loguccdf::T   # log-ccdf of upper bound (exclusive): log P(X > upper)
     lcdf::T       # cdf of lower bound (exclusive): P(X < lower)
     ucdf::T       # cdf of upper bound (inclusive): P(X ≤ upper)
 
     tp::T         # the probability of the truncated part, i.e. ucdf - lcdf
     logtp::T      # log(tp), i.e. log(ucdf - lcdf)
 
-    function Truncated(d::UnivariateDistribution, l::TL, u::TU, loglcdf::T, lcdf::T, ucdf::T, tp::T, logtp::T) where {T <: Real, TL <: Union{T,Nothing}, TU <: Union{T,Nothing}}
-        new{typeof(d), value_support(typeof(d)), T, TL, TU}(d, l, u, loglcdf, lcdf, ucdf, tp, logtp)
+    function Truncated(
+            d::UnivariateDistribution, l::TL, u::TU,
+            loglcdf::T, loglccdf::T, logucdf::T, loguccdf::T,
+            lcdf::T, ucdf::T, tp::T, logtp::T,
+        ) where {T <: Real, TL <: Union{T,Nothing}, TU <: Union{T,Nothing}}
+        new{typeof(d), value_support(typeof(d)), T, TL, TU}(
+            d, l, u, loglcdf, loglccdf, logucdf, loguccdf, lcdf, ucdf, tp, logtp,
+        )
     end
 end
 
@@ -107,7 +135,17 @@ const RightTruncated{D<:UnivariateDistribution,S<:ValueSupport,T<:Real} = Trunca
 
 ### Constructors of `Truncated` are deprecated - users should call `truncated`
 @deprecate Truncated(d::UnivariateDistribution, l::Real, u::Real) truncated(d, l, u)
-@deprecate Truncated(d::UnivariateDistribution, l::T, u::T, lcdf::T, ucdf::T, tp::T, logtp::T) where {T <: Real} Truncated(d, l, u, log(lcdf), lcdf, ucdf, tp, logtp)
+@deprecate(
+    Truncated(d::UnivariateDistribution, l::T, u::T, lcdf::T, ucdf::T, tp::T, logtp::T) where {T <: Real},
+    Truncated(
+        d,
+        promote(
+            l, u,
+            log(lcdf), _loglccdf(d, l, log(lcdf)), log(ucdf), logccdf(d, u),
+            lcdf, ucdf, tp, logtp,
+        )...,
+    ),
+)
 
 function truncated(d::Truncated, l::T, u::T) where {T<:Real}
     return truncated(
@@ -149,15 +187,86 @@ end
 
 ### evaluation
 
-function quantile(d::Truncated, p::Real)
-    x = quantile(d.untruncated, d.lcdf + p * d.tp)
-    min_x, max_x = extrema(d)
-    return clamp(x, oftype(x, min_x), oftype(x, max_x))
+# The functions below evaluate differences of probabilities of the untruncated distribution. These
+# cancel if both probabilities are close to one, so the lower tails P(X ≤ x) are used below the
+# median and the upper tails P(X > x) above it.
+
+# whether P(X < lower) ≥ 1/2 and whether P(X ≤ upper) < 1/2, for X ~ d.untruncated
+_lower_above_median(d::Truncated) = d.loglcdf >= -logtwo
+_upper_below_median(d::Truncated) = d.logucdf < -logtwo
+
+# log(1 - exp(a - b)) for log probabilities a ≤ b (up to rounding), and -Inf if a == b == -Inf.
+# In contrast to `logsubexp(a, b) - b`, results close to zero are accurate even if a and b are large.
+function _log1mexp_ratio(a::Real, b::Real)
+    a == b && return oftype(a - b, -Inf)
+    return log1mexp(min(a - b, zero(a - b)))
 end
 
-function pdf(d::Truncated, x::Real)
-    result = pdf(d.untruncated, x) / d.tp
-    return _in_closed_interval(x, d.lower, d.upper) ? result : zero(result)
+# clamp `x` to the support, converting a bound to the type of `x` only where it replaces `x`
+# (the bound of a discrete distribution may be infinite or lie between two support points)
+function _clamp_to_support(d::Truncated, x)
+    min_x, max_x = extrema(d)
+    return x < min_x ? oftype(x, min_x) : x > max_x ? oftype(x, max_x) : x
+end
+
+# `invlogcdf(d0, lp)` and `invlogccdf(d0, lp)`, but based on `quantile` and `cquantile` unless `exp(lp)`
+# underflows since these support more number types (e.g. dual numbers)
+function _invlogcdf(d0::UnivariateDistribution, lp::AbstractFloat)
+    p = exp(lp)
+    return p >= floatmin(p) ? quantile(d0, p) : invlogcdf(d0, lp)
+end
+_invlogcdf(d0::UnivariateDistribution, lp::Real) = quantile(d0, exp(lp))
+function _invlogccdf(d0::UnivariateDistribution, lp::AbstractFloat)
+    p = exp(lp)
+    return p >= floatmin(p) ? cquantile(d0, p) : invlogccdf(d0, lp)
+end
+_invlogccdf(d0::UnivariateDistribution, lp::Real) = cquantile(d0, exp(lp))
+
+# whether to compute the quantile of p from the upper tail, given whether p ≥ 1/2
+function _quantile_from_upper_tail(d::Truncated, upper_half::Bool)
+    return _lower_above_median(d) || (upper_half && !_upper_below_median(d))
+end
+
+# quantile of p = 1 - q
+function _quantile(d::Truncated, p::Real, q::Real)
+    _tp_underflows(d) && return _quantile_log(d, log(p), log(q))
+    d0 = d.untruncated
+    x = if _quantile_from_upper_tail(d, p >= 1//2)
+        # P(X > x) = P(X > upper) + q P(lower ≤ X ≤ upper)
+        cquantile(d0, exp(d.loguccdf) + q * d.tp)
+    else
+        # P(X ≤ x) = P(X < lower) + p P(lower ≤ X ≤ upper)
+        quantile(d0, d.lcdf + p * d.tp)
+    end
+    return _clamp_to_support(d, x)
+end
+function _quantile_log(d::Truncated, logp::Real, logq::Real)
+    d0 = d.untruncated
+    x = if _quantile_from_upper_tail(d, logp >= -logtwo)
+        _invlogccdf(d0, logaddexp(d.loguccdf, logq + d.logtp))
+    else
+        _invlogcdf(d0, logaddexp(d.loglcdf, logp + d.logtp))
+    end
+    return _clamp_to_support(d, x)
+end
+
+# the probabilities are promoted with `logtp` first, so that e.g. a `Float32` probability does
+# not limit the precision of a `Float64` distribution's quantile
+function quantile(d::Truncated, p::Real)
+    p, _ = promote(p, d.logtp)
+    return _quantile(d, p, 1 - p)
+end
+function cquantile(d::Truncated, q::Real)
+    q, _ = promote(q, d.logtp)
+    return _quantile(d, 1 - q, q)
+end
+function invlogcdf(d::Truncated, lp::Real)
+    lp, _ = promote(lp, d.logtp)
+    return _quantile_log(d, lp, log1mexp(lp))
+end
+function invlogccdf(d::Truncated, lq::Real)
+    lq, _ = promote(lq, d.logtp)
+    return _quantile_log(d, log1mexp(lq), lq)
 end
 
 function logpdf(d::Truncated, x::Real)
@@ -165,8 +274,21 @@ function logpdf(d::Truncated, x::Real)
     return _in_closed_interval(x, d.lower, d.upper) ? result : oftype(result, -Inf)
 end
 
+# whether P(lower ≤ X ≤ upper) is so small that probabilities of subsets can underflow, and the
+# computations have to be performed with log probabilities
+_tp_underflows(d::Truncated) = d.tp < sqrt(floatmin(typeof(d.tp)))
+
 function cdf(d::Truncated, x::Real)
-    result = clamp((cdf(d.untruncated, x) - d.lcdf) / d.tp, 0, 1)
+    _tp_underflows(d) && return exp(logcdf(d, x))
+    d0 = d.untruncated
+    result = if _lower_above_median(d)
+        # P(lower ≤ X ≤ x) = P(X ≥ lower) - P(X > x)
+        (exp(d.loglccdf) - ccdf(d0, x)) / d.tp
+    else
+        # P(lower ≤ X ≤ x) = P(X ≤ x) - P(X < lower)
+        (cdf(d0, x) - d.lcdf) / d.tp
+    end
+    result = clamp(result, 0, 1)
     # Special cases for values outside of the support to avoid e.g. NaN issues with `Binomial`
     return if d.lower !== nothing && x < d.lower
         zero(result)
@@ -178,7 +300,10 @@ function cdf(d::Truncated, x::Real)
 end
 
 function logcdf(d::Truncated, x::Real)
-    result = logsubexp(logcdf(d.untruncated, x), d.loglcdf) - d.logtp
+    result = _logcdf(d, x)
+    # next to a bound, rounding can leave the log probability slightly above zero
+    result = min(result, zero(result))
+    # Special cases for values outside of the support to avoid e.g. NaN issues with `Binomial`
     return if d.lower !== nothing && x < d.lower
         oftype(result, -Inf)
     elseif d.upper !== nothing && x >= d.upper
@@ -188,12 +313,44 @@ function logcdf(d::Truncated, x::Real)
     end
 end
 
+# `logcdf` without the special cases; the terms of a missing bound are zero and hence omitted
+_logcdf(d::RightTruncated, x::Real) = logcdf(d.untruncated, x) - d.logtp
+function _logcdf(d::Truncated, x::Real)
+    d0 = d.untruncated
+    return if _lower_above_median(d)
+        # (P(X ≥ lower) - P(X > x)) / (P(X ≥ lower) - P(X > upper))
+        result = _log1mexp_ratio(logccdf(d0, x), d.loglccdf)
+        d.upper === nothing ? result : result - _log1mexp_ratio(d.loguccdf, d.loglccdf)
+    else
+        # (P(X ≤ x) - P(X < lower)) / P(lower ≤ X ≤ upper)
+        logcdf_x = logcdf(d0, x)
+        (logcdf_x - d.logtp) + _log1mexp_ratio(d.loglcdf, logcdf_x)
+    end
+end
+
+# Whether P(X > x | lower ≤ X ≤ upper) is exactly one. At the lower bound, this holds only if the
+# distribution has no mass there. As in `_logcdf_noninclusive`, only discrete distributions are
+# assumed to have mass at single points.
+_ccdf_is_one(d::Truncated, x::Real) = x <= d.lower
+function _ccdf_is_one(d::Truncated{<:DiscreteUnivariateDistribution}, x::Real)
+    return x < d.lower || (x == d.lower && !insupport(d.untruncated, x))
+end
+
 function ccdf(d::Truncated, x::Real)
-    result = clamp((d.ucdf - cdf(d.untruncated, x)) / d.tp, 0, 1)
+    _tp_underflows(d) && return exp(logccdf(d, x))
+    d0 = d.untruncated
+    result = if _upper_below_median(d)
+        # P(x < X ≤ upper) = P(X ≤ upper) - P(X ≤ x)
+        (d.ucdf - cdf(d0, x)) / d.tp
+    else
+        # P(x < X ≤ upper) = P(X > x) - P(X > upper)
+        (ccdf(d0, x) - exp(d.loguccdf)) / d.tp
+    end
+    result = clamp(result, 0, 1)
     # Special cases for values outside of the support to avoid e.g. NaN issues with `Binomial`
-    return if d.lower !== nothing && x <= d.lower
+    return if d.lower !== nothing && _ccdf_is_one(d, x)
         one(result)
-    elseif d.upper !== nothing && x > d.upper
+    elseif d.upper !== nothing && x >= d.upper
         zero(result)
     else
         result
@@ -201,35 +358,46 @@ function ccdf(d::Truncated, x::Real)
 end
 
 function logccdf(d::Truncated, x::Real)
-    result = logsubexp(logccdf(d.untruncated, x), log1p(-d.ucdf)) - d.logtp
-    return if d.lower !== nothing && x <= d.lower
+    result = _logccdf(d, x)
+    # next to a bound, rounding can leave the log probability slightly above zero
+    result = min(result, zero(result))
+    # Special cases for values outside of the support to avoid e.g. NaN issues with `Binomial`
+    return if d.lower !== nothing && _ccdf_is_one(d, x)
         zero(result)
-    elseif d.upper !== nothing && x > d.upper
+    elseif d.upper !== nothing && x >= d.upper
         oftype(result, -Inf)
     else
         result
     end
 end
 
+# `logccdf` without the special cases; the terms of a missing bound are zero and hence omitted
+_logccdf(d::LeftTruncated, x::Real) = logccdf(d.untruncated, x) - d.logtp
+function _logccdf(d::Truncated, x::Real)
+    d0 = d.untruncated
+    return if _upper_below_median(d)
+        # (P(X ≤ upper) - P(X ≤ x)) / (P(X ≤ upper) - P(X < lower))
+        result = _log1mexp_ratio(logcdf(d0, x), d.logucdf)
+        d.lower === nothing ? result : result - _log1mexp_ratio(d.loglcdf, d.logucdf)
+    else
+        # (P(X > x) - P(X > upper)) / P(lower ≤ X ≤ upper)
+        logccdf_x = logccdf(d0, x)
+        (logccdf_x - d.logtp) + _log1mexp_ratio(d.loguccdf, logccdf_x)
+    end
+end
+
 ## random number generation
 
 function rand(rng::AbstractRNG, d::Truncated)
-    d0 = d.untruncated
-    tp = d.tp
-    lower = d.lower
-    upper = d.upper
-    if tp > 0.25
+    if d.tp > 0.25
         while true
-            r = rand(rng, d0)
-            if _in_closed_interval(r, lower, upper)
+            r = rand(rng, d.untruncated)
+            if _in_closed_interval(r, d.lower, d.upper)
                 return r
             end
         end
-    elseif tp > sqrt(eps(typeof(float(tp))))
-        return quantile(d0, d.lcdf + rand(rng) * d.tp)
     else
-        # computation in log-space fixes numerical issues if d.tp is small (#1548)
-        return invlogcdf(d0, logaddexp(d.loglcdf, d.logtp - randexp(rng)))
+        return quantile(d, rand(rng))
     end
 end
 
