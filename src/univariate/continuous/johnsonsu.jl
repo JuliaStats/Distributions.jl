@@ -50,7 +50,7 @@ Base.convert(::Type{JohnsonSU{T}}, d::JohnsonSU{T}) where {T<:Real} = d
 shape(d::JohnsonSU) = d.ξ
 scale(d::JohnsonSU) = d.λ
 
-params(d::JohnsonSU) = (d.ξ, d.λ, d.γ, d.δ)
+namedparams(d::JohnsonSU) = (; d.ξ, d.λ, d.γ, d.δ)
 partype(d::JohnsonSU{T}) where {T<:Real} = T
 
 #### Statistics
@@ -91,6 +91,11 @@ invlogccdf(d::JohnsonSU, lq::Real) = xval(d, norminvlogccdf(lq))
 # entropy(d::JohnsonSU)
 # mgf(d::JohnsonSU)
 # cf(d::JohnsonSU)
+
+#### Affine transformations
+
+Base.:+(d::JohnsonSU, c::Real) = JohnsonSU(d.ξ + c, d.λ, d.γ, d.δ)
+Base.:*(c::Real, d::JohnsonSU) = JohnsonSU(c * d.ξ, abs(c) * d.λ, sign(c) * d.γ, d.δ)
 
 #### Sampling
 
