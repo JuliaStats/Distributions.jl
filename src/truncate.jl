@@ -341,7 +341,7 @@ function ccdf(d::Truncated, x::Real)
     # Special cases for values outside of the support to avoid e.g. NaN issues with `Binomial`
     return if d.lower !== nothing && _below_mass(d, x)
         one(result)
-    elseif d.upper !== nothing && x > d.upper
+    elseif d.upper !== nothing && x >= d.upper
         zero(result)
     else
         result
@@ -366,7 +366,7 @@ function logccdf(d::Truncated, x::Real)
     # Special cases for values outside of the support to avoid e.g. NaN issues with `Binomial`
     return if d.lower !== nothing && _below_mass(d, x)
         zero(result)
-    elseif d.upper !== nothing && x > d.upper
+    elseif d.upper !== nothing && x >= d.upper
         oftype(result, -Inf)
     else
         result
