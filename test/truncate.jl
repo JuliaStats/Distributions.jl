@@ -4,7 +4,6 @@ module TestTruncate
 
 using Distributions
 using ForwardDiff: Dual, ForwardDiff
-using Random: MersenneTwister
 using StatsFuns
 import JSON
 using Test
@@ -220,6 +219,10 @@ end
   @test isa(quantile(d, ForwardDiff.Dual(1.,0.)), ForwardDiff.Dual)
 end
 
+using Random: MersenneTwister
+using SpecialFunctions: erfc
+using StatsFuns: normccdf
+
 @testset "cdf outside of [0, 1] (#1854)" begin
     dist = truncated(Normal(2.5, 0.2); lower=0.0)
     @test @inferred(cdf(dist, 3.741058503233821e-17)) === 0.0
@@ -401,8 +404,8 @@ end
     # Discrete distributions: the mass at the lower bound is not part of the ccdf
     for (upper, p) in ((nothing, 1 / 3), (2, 1 / 3), (1, 0.0))
         d = truncated(Binomial(2, 0.5); lower=1, upper=upper)
-        @test ccdf(d, 1) ≈ p atol=1e-15
-        @test ccdf(d, 1) ≈ 1 - cdf(d, 1) atol=1e-15
+        @test ccdf(d, 1) ≈ p rtol=1e-14
+        @test ccdf(d, 1) ≈ 1 - cdf(d, 1) rtol=1e-14
         @test logccdf(d, 1) ≈ log(p)
         @test ccdf(d, 0) === 1.0
         @test logccdf(d, 0) === 0.0
@@ -433,7 +436,7 @@ end
             @test @inferred(ccdf(d, x)) ≈ ref rtol=1e-13
             @test @inferred(logccdf(d, x)) ≈ log(ref) rtol=1e-13
         end
-        # continuous, left tail: unchanged formula
+        # continuous, left tail
         d = truncated(Normal(), -10.0, -9.0)
         ref = (S_normal(-9.5) - S_normal(-9)) / (S_normal(-10) - S_normal(-9))
         @test @inferred(ccdf(d, -9.5)) ≈ ref rtol=1e-13
@@ -471,5 +474,59 @@ end
         @test logccdf(d, prevfloat(l)) === 0.0
         @test ccdf(d, nextfloat(l)) ≈ 1
         @test logccdf(d, nextfloat(l)) ≈ 0 atol=1e-12
+    end
+end
+
+@testset "derivatives of logcdf and logccdf" begin
+    derivative(f, x) = ForwardDiff.derivative(f, x)
+    derivative2(f, x) = derivative(y -> derivative(f, y), x)
+
+    # log(P(a ≤ X ≤ b) / P(l ≤ X ≤ u)) for X ~ Normal(μ, 1) where `nothing` is a missing bound
+    Q(z) = erfc(z / sqrt(big(2))) / 2
+    S(x, μ) = x === nothing ? zero(μ) : Q(x - μ)
+    from(x, μ) = x === nothing ? one(μ) : Q(x - μ)
+    logratio(a, b, l, u, μ) = log((from(a, μ) - S(b, μ)) / (from(l, μ) - S(u, μ)))
+
+    setprecision(BigFloat, 1024) do
+        @testset "lower=$l, upper=$u, x=$x" for (l, u, x) in (
+            (0.0, nothing, 1.0), (3.0, nothing, 3.5), (40.0, nothing, 40.5),
+            (nothing, 2.0, 1.0), (nothing, -3.0, -3.5), (nothing, 50.0, 1.0),
+            (-1.0, 2.0, 0.5), (0.0, 50.0, 1.0), (8.0, 9.0, 8.1), (-9.0, -8.0, -8.1),
+        )
+            for (f, ref) in (
+                (logcdf, μ -> logratio(l, x, l, u, μ)),
+                (logccdf, μ -> logratio(x, u, l, u, μ)),
+            )
+                g(μ) = f(truncated(Normal(μ, 1.0), l, u), x)
+                @test @inferred(g(0.1)) ≈ ref(big(0.1)) rtol=1e-11
+                @test derivative(g, 0.1) ≈ derivative(ref, big(0.1)) rtol=1e-10
+                @test derivative2(g, 0.1) ≈ derivative2(ref, big(0.1)) rtol=1e-7
+            end
+        end
+    end
+end
+
+@testset "number types" begin
+    for (l, u) in ((-1.0f0, 1.0f0), (3.0f0, nothing), (nothing, -3.0f0), (8.0f0, 9.0f0))
+        d = @inferred(truncated(Normal(0.0f0, 1.0f0), l, u))
+        d64 = truncated(Normal(), l === nothing ? nothing : Float64(l), u === nothing ? nothing : Float64(u))
+        x = @inferred(quantile(d, 0.3f0))
+        @test x isa Float32
+        @test x ≈ quantile(d64, 0.3) rtol=1e-5
+        for f in (cdf, ccdf, logcdf, logccdf)
+            @test @inferred(f(d, x)) isa Float32
+            @test f(d, x) ≈ f(d64, Float64(x)) rtol=1e-3
+        end
+    end
+end
+
+@testset "deprecated constructor with probabilities" begin
+    for (d0, l, u) in ((Normal(), -1.0, 2.0), (Normal(), 1.0, 2.0), (Normal(), -2.0, -1.0), (Poisson(3.0), 2.0, 6.0))
+        d = truncated(d0, l, u)
+        d2 = @test_deprecated Distributions.Truncated(d0, l, u, d.lcdf, d.ucdf, d.tp, d.logtp)
+        x = d0 isa Poisson ? 3 : (l + u) / 2
+        for f in (cdf, ccdf, logcdf, logccdf)
+            @test f(d2, x) ≈ f(d, x) rtol=1e-12
+        end
     end
 end
