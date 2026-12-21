@@ -107,11 +107,32 @@ logpdf(d::TriangularDist, x::Real) = log(pdf(d, x))
 
 function cdf(d::TriangularDist, x::Real)
     a, b, c = params(d)
+    width = b - a
     if x < c
-        res = (x - a)^2 / ((b - a) * (c - a))
+        delta, side = x - a, c - a
+        denominator = width * side
+        # Factor the ratio when the product overflows.
+        if width isa AbstractFloat && !isfinite(denominator) && x ≥ a && isfinite(a) && isfinite(b)
+            if !isfinite(width)
+                # Halve the coordinates first when even the width overflows.
+                delta = oftype(delta, x) / 2 - oftype(delta, a) / 2
+                width, side = b / 2 - a / 2, c / 2 - a / 2
+            end
+            return (delta / width) * (delta / side)
+        end
+        res = delta^2 / denominator
         return x < a ? zero(res) : res
     else
-        res = 1 - (b - x)^2 / ((b - a) * (b - c))
+        delta, side = b - x, b - c
+        denominator = width * side
+        if width isa AbstractFloat && !isfinite(denominator) && x < b && isfinite(a) && isfinite(b)
+            if !isfinite(width)
+                delta = oftype(delta, b) / 2 - oftype(delta, x) / 2
+                width, side = b / 2 - a / 2, b / 2 - c / 2
+            end
+            return 1 - (delta / width) * (delta / side)
+        end
+        res = 1 - delta^2 / denominator
         return x ≥ b ? one(res) : res
     end
 end

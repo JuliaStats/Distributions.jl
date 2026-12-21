@@ -47,6 +47,32 @@ using Test
         end
     end
 
+    @testset "CDF with large finite bounds" begin
+        for (a, b, c, x, p) in ((-1e154, 1e154, 0.0, 0.0, 0.5),
+                               (-1e308, 1e308, 0.0, 0.0, 0.5),
+                               (-1e308, 1e308, 0.0, -5e307, 0.125),
+                               (0.0, 1.7e308, 0.0, 8.5e307, 0.75),
+                               (-1e308, 1e308, -1e308, 0.0, 0.75),
+                               (-1e308, 1e308, 1e308, 0.0, 0.25),
+                               (-1e308, 1e308, 5e307, 5e307, 0.75))
+            d = TriangularDist(a, b, c)
+            @test cdf(d, x) ≈ p rtol=4eps()
+            @test ccdf(d, x) ≈ 1 - p rtol=4eps()
+        end
+        for w in (2f38, 1e308)
+            d = TriangularDist(-w, w, zero(w))
+            @test (@inferred cdf(d, 0)) === oftype(w, 0.5)
+            @test cdf(d, -Inf) == 0
+            @test cdf(d, -w) == 0
+            @test cdf(d, w) == 1
+            @test cdf(d, Inf) == 1
+            @test isnan(cdf(d, NaN))
+            @test ccdf(d, -Inf) == 1
+            @test ccdf(d, Inf) == 0
+            @test isnan(ccdf(d, NaN))
+        end
+    end
+
     @testset "interface" begin
         fdm = central_fdm(5, 1)
         fdm2 = central_fdm(5, 2)
