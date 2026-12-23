@@ -45,3 +45,17 @@ end
         @test cdf(d, x) ≈ p
     end
 end
+
+# issue #2136: Newton's method can leave the support, where `logcdf` and `logccdf` are `-Inf`
+@testset "invlogcdf and invlogccdf in the tails (#2136)" begin
+    for d in (InverseGaussian(2.0), Kolmogorov(), Triweight(), Biweight(), Epanechnikov(), Semicircle(1.0)),
+        p in (1e-2, 1e-4, 1e-8)
+        @test logcdf(d, invlogcdf(d, log(p))) ≈ log(p)
+        @test logccdf(d, invlogccdf(d, log(p))) ≈ log(p)
+    end
+    x = invlogcdf(InverseGaussian(2.0f0), log(1.0f-4))
+    @test x isa Float32
+    @test logcdf(InverseGaussian(2.0f0), x) ≈ log(1.0f-4)
+    # rounding must not make the `cdf` of `Semicircle` negative close to this quantile
+    @test invlogcdf(Semicircle(1.0), -200.0) ≈ -1
+end
