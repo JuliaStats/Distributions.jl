@@ -75,7 +75,11 @@ function invlogcdf_newton(d::ContinuousUnivariateDistribution, lp::Real, xs::Rea
         x = lp < logcdf(d,x0) ?
             x0 - exp(lp - logpdf(d,x0) + logexpm1(max(logcdf(d,x0)-lp,0))) :
             x0 + exp(lp - logpdf(d,x0) + log1mexp(min(logcdf(d,x0)-lp,0)))
-        return find_zero((F, f), x, Newton(), ITP())
+        y = find_zero((F, f), x, Newton(), ITP())
+        isnan(y) || return y
+        # `F` is `-Inf` if the iteration leaves the support, and Roots then returns `NaN`.
+        # With a finite value the root is bracketed and ITP takes over (#2136).
+        return find_zero((x -> max(F(x), -floatmax(T)), f), x, Newton(), ITP())
     elseif lp == -Inf
         return T(minimum(d))
     elseif lp == 0
@@ -94,7 +98,9 @@ function invlogccdf_newton(d::ContinuousUnivariateDistribution, lp::Real, xs::Re
         x = lp < logccdf(d,x0) ?
             x0 + exp(lp - logpdf(d,x0) + logexpm1(max(logccdf(d,x0)-lp,0))) :
             x0 - exp(lp - logpdf(d,x0) + log1mexp(min(logccdf(d,x0)-lp,0)))
-        return find_zero((F, f), x, Newton(), ITP())
+        y = find_zero((F, f), x, Newton(), ITP())
+        isnan(y) || return y
+        return find_zero((x -> max(F(x), -floatmax(T)), f), x, Newton(), ITP())
     elseif lp == -Inf
         return T(maximum(d))
     elseif lp == 0

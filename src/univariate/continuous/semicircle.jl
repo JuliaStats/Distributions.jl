@@ -65,7 +65,8 @@ function cdf(d::Semicircle, x::Real)
     xx, r = promote(x, float(d.r))
     if insupport(d, xx)
         u = xx / r
-        return (u * sqrt(1 - u^2) + asin(u)) / π + one(xx) / 2
+        # truncating to [0, 1] since rounding can give a negative value close to `minimum(d)`
+        return clamp((u * sqrt(1 - u^2) + asin(u)) / π + one(xx) / 2, 0, 1)
     elseif x < minimum(d)
         return zero(r)
     else
