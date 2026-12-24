@@ -47,6 +47,15 @@ using Test
         end
     end
 
+    @testset "CDF scaling" begin
+        @test cdf(TriangularDist(-1e154, 1e154, 0.0), 0.0) == 0.5
+        @test cdf(TriangularDist(0.0, 1.7e308, 0.0), 8.5e307) == 0.75
+
+        @test cdf(TriangularDist(0.0, 1e-170, 5e-171), 2e-171) ≈ 0.08
+        @test cdf(TriangularDist(0f0, 1f-23, 5f-24), 2f-24) ≈ 0.08f0
+        @test cdf(TriangularDist(0.0, 1.0, 1e-170), 5e-171) ≈ 2.5e-171
+    end
+
     @testset "interface" begin
         fdm = central_fdm(5, 1)
         fdm2 = central_fdm(5, 2)
