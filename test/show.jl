@@ -26,6 +26,7 @@ end
         Cauchy(),
         Poisson(3.0),
         Bernoulli(0.3),
+        ContinuousBernoulli(0.3),
         DiscreteUniform(1, 6),
         Skellam(1.0, 2.0),
         Categorical([0.2, 0.3, 0.5]),
