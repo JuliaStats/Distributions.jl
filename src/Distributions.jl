@@ -80,6 +80,7 @@ export
     Chernoff,
     Chi,
     Chisq,
+    ContinuousBernoulli,
     Cosine,
     DiagNormal,
     DiagNormalCanon,
@@ -347,7 +348,8 @@ information.
 Supported distributions:
 
     Arcsine, Bernoulli, Beta, BetaBinomial, BetaPrime, Binomial, Biweight,
-    Categorical, Cauchy, Censored, Chi, Chisq, Cosine, DiagNormal, DiagNormalCanon,
+    Categorical, Cauchy, Censored, Chi, Chisq, ContinuousBernoulli, Cosine,
+    DiagNormal, DiagNormalCanon,
     Dirichlet, DiscreteUniform, DoubleExponential, EdgeworthMean,
     EdgeworthSum, EdgeworthZ, Erlang,
     Epanechnikov, Exponential, FDist, FisherNoncentralHypergeometric,

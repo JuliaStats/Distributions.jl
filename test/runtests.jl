@@ -79,6 +79,7 @@ const tests = [
     "univariate/continuous/betaprime",
     "univariate/continuous/chi",
     "univariate/continuous/chisq",
+    "univariate/continuous/continuousbernoulli",
     "univariate/continuous/cosine",
     "univariate/continuous/erlang",
     "univariate/continuous/exponential",
