@@ -108,10 +108,10 @@ logpdf(d::TriangularDist, x::Real) = log(pdf(d, x))
 function cdf(d::TriangularDist, x::Real)
     a, b, c = params(d)
     if x < c
-        res = (x - a)^2 / ((b - a) * (c - a))
+        res = ((x - a) / (b - a)) * ((x - a) / (c - a))
         return x < a ? zero(res) : res
     else
-        res = 1 - (b - x)^2 / ((b - a) * (b - c))
+        res = 1 - ((b - x) / (b - a)) * ((b - x) / (b - c))
         return x ≥ b ? one(res) : res
     end
 end
