@@ -48,14 +48,38 @@ end
 
 # issue #2136: Newton's method can leave the support, where `logcdf` and `logccdf` are `-Inf`
 @testset "invlogcdf and invlogccdf in the tails (#2136)" begin
-    for d in (InverseGaussian(2.0), Kolmogorov(), Triweight(), Biweight(), Epanechnikov(), Semicircle(1.0)),
-        p in (1e-2, 1e-4, 1e-8)
+    @testset "$d" for d in (
+            InverseGaussian(2.0), Kolmogorov(),
+            Triweight(), Triweight(-100.0, 5.0),
+            Biweight(), Biweight(100.0, 1.0),
+            Epanechnikov(), Epanechnikov(100.0, 1.0),
+            Semicircle(1.0),
+        ), p in (1e-2, 1e-4, 1e-8)
         @test logcdf(d, invlogcdf(d, log(p))) ≈ log(p)
         @test logccdf(d, invlogccdf(d, log(p))) ≈ log(p)
     end
-    x = invlogcdf(InverseGaussian(2.0f0), log(1.0f-4))
-    @test x isa Float32
-    @test logcdf(InverseGaussian(2.0f0), x) ≈ log(1.0f-4)
-    # rounding must not make the `cdf` of `Semicircle` negative close to this quantile
-    @test invlogcdf(Semicircle(1.0), -200.0) ≈ -1
+    @testset "far tails: lp = $lp" for lp in (-200.0, -800.0)
+        d = InverseGaussian(2.0)
+        @test logcdf(d, invlogcdf(d, lp)) ≈ lp
+        @test logccdf(d, invlogccdf(d, lp)) ≈ lp
+        # the quantile is not distinguishable from the bounds
+        @test invlogcdf(Semicircle(1.0), lp) ≈ -1
+        @test invlogccdf(Semicircle(1.0), lp) ≈ 1
+    end
+    @testset "Float32: $d" for d in (
+            InverseGaussian(2.0f0), Triweight(0.0f0, 1.0f0), Biweight(0.0f0, 1.0f0),
+            Epanechnikov(0.0f0, 1.0f0), Semicircle(1.0f0),
+        )
+        lp = log(1.0f-4)
+        @test logcdf(d, invlogcdf(d, lp)) ≈ lp rtol = 1.0f-3
+        @test logccdf(d, invlogccdf(d, lp)) ≈ lp rtol = 1.0f-3
+    end
+    @test invlogcdf(InverseGaussian(2.0f0), log(1.0f-4)) isa Float32
+    @test invlogccdf(InverseGaussian(2.0f0), log(1.0f-4)) isa Float32
+    # `Float32` quantiles close to the upper bound and far from the mode
+    d = Epanechnikov(0.0f0, 1.0f0)
+    @test logcdf(d, invlogcdf(d, -1.0f-6)) ≈ -1.0f-6 rtol = 0.2
+    @test logccdf(d, invlogccdf(d, -1.0f-6)) ≈ -1.0f-6 rtol = 0.2
+    d = InverseGaussian(1000.0f0, 1.0f0)
+    @test logccdf(d, invlogccdf(d, -80.0f0)) ≈ -80 rtol = 1.0f-3
 end

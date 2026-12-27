@@ -35,6 +35,32 @@ d = Semicircle(2.0)
 @test cdf(d, +2) == 1.0
 @test cdf(d, +5) == 1.0
 
+@test ccdf(d, -5) == 1.0
+@test ccdf(d, -2) == 1.0
+@test ccdf(d,  0) ==  .5
+@test ccdf(d, +2) ==  .0
+@test ccdf(d, +5) ==  .0
+
+# no cancellation close to the bounds
+@testset "cdf and ccdf close to the bounds: $T" for T in (Float32, Float64)
+    d1 = Semicircle(one(T))
+    for δ in (T(1e-1), T(1e-2), T(1e-3), T(1e-4), 64 * eps(T), 8 * eps(T), eps(T))
+        x = δ - 1
+        # reference value, with sufficient precision for the cancellation in `BigFloat`
+        p = setprecision(BigFloat, 512) do
+            u = big(x)
+            (acos(-u) + u * sqrt((1 - u) * (1 + u))) / big(π)
+        end
+        rtol = max(sqrt(eps(T)), eps(T) / δ)
+        @test @inferred(cdf(d1, x)) ≈ p rtol = rtol
+        @test @inferred(ccdf(d1, -x)) ≈ p rtol = rtol
+        @test cdf(d1, -x) ≈ 1 - p
+        @test ccdf(d1, x) ≈ 1 - p
+        @test 0 <= cdf(d1, x) <= 1
+        @test 0 <= cdf(d1, -x) <= 1
+    end
+end
+
 @test quantile(d,  .0) == -2.0
 @test quantile(d,  .5) ==   .0
 @test quantile(d, 1.0) == +2.0
