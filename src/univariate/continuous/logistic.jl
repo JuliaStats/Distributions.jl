@@ -105,3 +105,19 @@ function cf(d::Logistic, t::Real)
     a = (π * t) * d.θ
     a == zero(a) ? complex(one(a)) : cis(t * d.μ) * (a / sinh(a))
 end
+
+#### Sampling
+
+function rand!(rng::AbstractRNG, d::Logistic, A::AbstractArray{<:Real})
+    if eltype(A) <: Integer
+        for i in eachindex(A)
+            @inbounds A[i] = rand(rng, d)
+        end
+        return A
+    end
+    rand!(rng, A)
+    let μ = d.μ, θ = d.θ
+        map!(u -> μ + θ * logit(u), A, A)
+    end
+    return A
+end

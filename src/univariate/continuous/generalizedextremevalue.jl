@@ -252,3 +252,23 @@ function rand(rng::AbstractRNG, d::GeneralizedExtremeValue)
 
     return μ + σ * rd
 end
+
+function rand!(
+    rng::AbstractRNG, d::GeneralizedExtremeValue, A::AbstractArray{<:Real}
+)
+    if eltype(A) <: Integer
+        for i in eachindex(A)
+            @inbounds A[i] = rand(rng, d)
+        end
+        return A
+    end
+    rand!(rng, A)
+    let μ = d.μ, σ = d.σ, ξ = d.ξ
+        if abs(ξ) < eps(one(ξ))
+            map!(u -> μ - σ * log(-log(1 - u)), A, A)
+        else
+            map!(u -> μ + σ * (expm1(-ξ * log(-log(1 - u))) / ξ), A, A)
+        end
+    end
+    return A
+end

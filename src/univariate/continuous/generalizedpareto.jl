@@ -195,3 +195,21 @@ function rand(rng::AbstractRNG, d::GeneralizedPareto)
 
     return d.μ + d.σ * rd
 end
+
+function rand!(rng::AbstractRNG, d::GeneralizedPareto, A::AbstractArray{<:Real})
+    if eltype(A) <: Integer
+        for i in eachindex(A)
+            @inbounds A[i] = rand(rng, d)
+        end
+        return A
+    end
+    rand!(rng, A)
+    let μ = d.μ, σ = d.σ, ξ = d.ξ
+        if abs(ξ) < eps()
+            map!(u -> μ - σ * log(1 - u), A, A)
+        else
+            map!(u -> μ + σ * (expm1(-ξ * log(1 - u)) / ξ), A, A)
+        end
+    end
+    return A
+end

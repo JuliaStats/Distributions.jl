@@ -94,6 +94,19 @@ end
 ### Sampling
 
 # `rand`: Uses fallback inversion sampling method
+function rand!(rng::AbstractRNG, d::Kumaraswamy, A::AbstractArray{<:Real})
+    if eltype(A) <: Integer
+        for i in eachindex(A)
+            @inbounds A[i] = rand(rng, d)
+        end
+        return A
+    end
+    rand!(rng, A)
+    let inva = inv(d.a), invb = inv(d.b)
+        map!(u -> (1 - (1 - u)^invb)^inva, A, A)
+    end
+    return A
+end
 
 ### Statistics
 

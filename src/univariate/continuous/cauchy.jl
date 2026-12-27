@@ -104,6 +104,22 @@ cf(d::Cauchy, t::Real) = exp(im * (t * d.μ) - d.σ * abs(t))
 Base.:+(d::Cauchy, c::Real) = Cauchy(d.μ + c, d.σ)
 Base.:*(c::Real, d::Cauchy) = Cauchy(c * d.μ, abs(c) * d.σ)
 
+#### Sampling
+
+function rand!(rng::AbstractRNG, d::Cauchy, A::AbstractArray{<:Real})
+    if eltype(A) <: Integer
+        for i in eachindex(A)
+            @inbounds A[i] = rand(rng, d)
+        end
+        return A
+    end
+    rand!(rng, A)
+    let μ = d.μ, σ = d.σ
+        map!(u -> μ + σ * tan(π * (u - 1 // 2)), A, A)
+    end
+    return A
+end
+
 #### Fitting
 
 # Note: this is not a Maximum Likelihood estimator

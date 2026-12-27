@@ -138,3 +138,10 @@ end
 ## Sampling
 
 rand(rng::AbstractRNG, d::Frechet) = d.θ * randexp(rng) ^ (-1 / d.α)
+function rand!(rng::AbstractRNG, d::Frechet, A::AbstractArray{<:Real})
+    randexp!(rng, A)
+    let θ = d.θ, inv_neg_α = -1 / d.α
+        map!(z -> θ * z^inv_neg_α, A, A)
+    end
+    return A
+end

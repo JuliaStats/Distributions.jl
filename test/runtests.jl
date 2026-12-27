@@ -12,6 +12,7 @@ import ForwardDiff
 
 const tests = [
     "aqua",
+    "vectorized_rand",
     "univariate/continuous/loguniform",
     "univariate/continuous/arcsine",
     "univariate/discrete/dirac",

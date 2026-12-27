@@ -197,10 +197,25 @@ end
 
 #### Sampling
 
-function rand(rng::AbstractRNG, d::TriangularDist)
+function _rand_triangular(d::TriangularDist, u)
     (a, b, c) = params(d)
     b_m_a = b - a
-    u = rand(rng)
-    b_m_a * u < (c - a) ? d.a + sqrt(u * b_m_a * (c - a)) :
-                          d.b - sqrt((1 - u) * b_m_a * (b - c))
+    return ifelse(
+        b_m_a * u < (c - a),
+        a + sqrt(u * b_m_a * (c - a)),
+        b - sqrt((1 - u) * b_m_a * (b - c)),
+    )
+end
+
+rand(rng::AbstractRNG, d::TriangularDist) = _rand_triangular(d, rand(rng))
+function rand!(rng::AbstractRNG, d::TriangularDist, A::AbstractArray{<:Real})
+    if eltype(A) <: Integer
+        for i in eachindex(A)
+            @inbounds A[i] = rand(rng, d)
+        end
+        return A
+    end
+    rand!(rng, A)
+    map!(Base.Fix1(_rand_triangular, d), A, A)
+    return A
 end

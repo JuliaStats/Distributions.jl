@@ -98,3 +98,19 @@ function gradlogpdf(d::Arcsine{T}, x::R) where {T, R <: Real}
     x == b && return TP(Inf)
     return TP(0.5 * (inv(b - x) - inv(x - a)))
 end
+
+#### Sampling
+
+function rand!(rng::AbstractRNG, d::Arcsine, A::AbstractArray{<:Real})
+    if eltype(A) <: Integer
+        for i in eachindex(A)
+            @inbounds A[i] = rand(rng, d)
+        end
+        return A
+    end
+    rand!(rng, A)
+    let a = d.a, span = d.b - d.a
+        map!(u -> a + abs2(sin(halfπ * u)) * span, A, A)
+    end
+    return A
+end

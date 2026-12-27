@@ -69,6 +69,22 @@ function quantile(d::LogUniform, p::Real)
     exp(p1 * log(b/a)) * a
 end
 
+#### Sampling
+
+function rand!(rng::AbstractRNG, d::LogUniform, A::AbstractArray{<:Real})
+    if eltype(A) <: Integer
+        for i in eachindex(A)
+            @inbounds A[i] = rand(rng, d)
+        end
+        return A
+    end
+    rand!(rng, A)
+    let a = d.a, log_b_over_a = log(d.b / a)
+        map!(u -> exp(u * log_b_over_a) * a, A, A)
+    end
+    return A
+end
+
 function kldivergence(p::LogUniform, q::LogUniform)
     ap, bp, aq, bq = promote(params(p)..., params(q)...)
     finite = aq <= ap < bp <= bq

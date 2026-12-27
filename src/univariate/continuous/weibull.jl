@@ -133,6 +133,13 @@ end
 #### Sampling
 
 rand(rng::AbstractRNG, d::Weibull) = xval(d, randexp(rng))
+function rand!(rng::AbstractRNG, d::Weibull, A::AbstractArray{<:Real})
+    randexp!(rng, A)
+    let θ = d.θ, invα = 1 / d.α
+        map!(z -> θ * z^invα, A, A)
+    end
+    return A
+end
 
 #### Fit model
 

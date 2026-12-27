@@ -94,6 +94,13 @@ quantile(d::Rayleigh, p::Real) = sqrt(-2d.σ^2 * log1p(-p))
 #### Sampling
 
 rand(rng::AbstractRNG, d::Rayleigh) = d.σ * sqrt(2 * randexp(rng))
+function rand!(rng::AbstractRNG, d::Rayleigh, A::AbstractArray{<:Real})
+    randexp!(rng, A)
+    let σ = d.σ
+        map!(z -> σ * sqrt(2 * z), A, A)
+    end
+    return A
+end
 
 
 #### Fitting

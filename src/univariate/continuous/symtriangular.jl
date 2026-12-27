@@ -126,4 +126,19 @@ end
 
 #### Sampling
 
+function _rand_symtriangular(d::SymTriangularDist, u)
+    return d.μ + d.σ * ifelse(u < 1 // 2, sqrt(2 * u) - 1, 1 - sqrt(2 * (1 - u)))
+end
+
 rand(rng::AbstractRNG, d::SymTriangularDist) = xval(d, rand(rng) - rand(rng))
+function rand!(rng::AbstractRNG, d::SymTriangularDist, A::AbstractArray{<:Real})
+    if eltype(A) <: Integer
+        for i in eachindex(A)
+            @inbounds A[i] = rand(rng, d)
+        end
+        return A
+    end
+    rand!(rng, A)
+    map!(Base.Fix1(_rand_symtriangular, d), A, A)
+    return A
+end

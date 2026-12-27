@@ -102,3 +102,10 @@ end
 #### Sampling
 
 rand(rng::AbstractRNG, d::Levy) = d.μ + d.σ / randn(rng)^2
+function rand!(rng::AbstractRNG, d::Levy, A::AbstractArray{<:Real})
+    randn!(rng, A)
+    let μ = d.μ, σ = d.σ
+        map!(z -> μ + σ / z^2, A, A)
+    end
+    return A
+end
