@@ -79,7 +79,16 @@ modes(d::Beta) = [mode(d)]
 function var(d::Beta)
     (α, β) = params(d)
     s = α + β
-    return (α * β) / (abs2(s) * (s + 1))
+
+    if isfinite(s)
+        return (α / s) * (β / s) / (s + 1)
+    else
+        # Rescale to avoid overflow in α + β.
+        a = α / 2
+        b = β / 2
+        s = a + b
+        return ((a / s) * (b / s) / 2) / (s + one(s) / 2)
+    end
 end
 
 meanlogx(d::Beta) = ((α, β) = params(d); digamma(α) - digamma(α + β))
