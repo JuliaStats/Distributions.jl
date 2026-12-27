@@ -76,36 +76,35 @@ logpdf(d::SymTriangularDist, x::Real) = log(pdf(d, x))
 
 function cdf(d::SymTriangularDist, x::Real)
     r = (1 - zval(d, x))^2/2
-    return x < d.μ ? r : 1 - r
+    return ifelse(x < d.μ, r, 1 - r)
 end
 
 function ccdf(d::SymTriangularDist, x::Real)
     r = (1 - zval(d, x))^2/2
-    return x < d.μ ? 1 - r : r
+    return ifelse(x < d.μ, 1 - r, r)
 end
 
 function logcdf(d::SymTriangularDist, x::Real)
     log_r = 2 * log1p(- zval(d, x)) + loghalf
-    return x < d.μ ? log_r : log1mexp(log_r)
+    return ifelse(x < d.μ, log_r, log1mexp(log_r))
 end
 
 function logccdf(d::SymTriangularDist, x::Real)
     log_r = 2 * log1p(- zval(d, x)) + loghalf
-    return x < d.μ ? log1mexp(log_r) : log_r
+    return ifelse(x < d.μ, log1mexp(log_r), log_r)
 end
 
-quantile(d::SymTriangularDist, p::Real) = p < 1/2 ? xval(d, sqrt(2p) - 1) :
-                                                       xval(d, 1 - sqrt(2(1 - p)))
+quantile(d::SymTriangularDist, p::Real) =
+    xval(d, ifelse(p < 1//2, sqrt(2p) - 1, 1 - sqrt(2(1 - p))))
 
-cquantile(d::SymTriangularDist, p::Real) = p > 1/2 ? xval(d, sqrt(2(1-p)) - 1) :
-                                                        xval(d, 1 - sqrt(2p))
+cquantile(d::SymTriangularDist, p::Real) =
+    xval(d, ifelse(p > 1//2, sqrt(2(1 - p)) - 1, 1 - sqrt(2p)))
 
-invlogcdf(d::SymTriangularDist, lp::Real) = lp < loghalf ? xval(d, expm1(1/2*(lp - loghalf))) :
-                                                              xval(d, 1 - sqrt(-2expm1(lp)))
+invlogcdf(d::SymTriangularDist, lp::Real) =
+    xval(d, ifelse(lp < loghalf, expm1((lp - loghalf) / 2), 1 - sqrt(-2expm1(lp))))
 
 function invlogccdf(d::SymTriangularDist, lp::Real)
-    lp > loghalf ? xval(d, sqrt(-2*expm1(lp)) - 1) :
-    xval(d, -(expm1((lp - loghalf)/2)))
+    return xval(d, ifelse(lp > loghalf, sqrt(-2 * expm1(lp)) - 1, -(expm1((lp - loghalf) / 2))))
 end
 
 

@@ -76,12 +76,12 @@ xval(d::Exponential, z::Real) = z * d.θ
 function pdf(d::Exponential, x::Real)
     λ = rate(d)
     z = λ * exp(-λ * max(x, 0))
-    return x < 0 ? zero(z) : z
+    return ifelse(x < 0, zero(z), z)
 end
 function logpdf(d::Exponential, x::Real)
     λ = rate(d)
     z = log(λ) - λ * x
-    return x < 0 ? oftype(z, -Inf) : z
+    return ifelse(x < 0, oftype(z, -Inf), z)
 end
 
 cdf(d::Exponential, x::Real) = -expm1(-zval(d, x))
@@ -94,7 +94,10 @@ cquantile(d::Exponential, p::Real) = -xval(d, log(p))
 invlogcdf(d::Exponential, lp::Real) = -xval(d, log1mexp(lp))
 invlogccdf(d::Exponential, lp::Real) = -xval(d, lp)
 
-gradlogpdf(d::Exponential{T}, x::Real) where {T<:Real} = x > 0 ? -rate(d) : zero(T)
+function gradlogpdf(d::Exponential{T}, x::Real) where {T<:Real}
+    r = -rate(d)
+    return ifelse(x > 0, r, zero(r))
+end
 
 mgf(d::Exponential, t::Real) = 1/(1 - t * scale(d))
 function cgf(d::Exponential, t)

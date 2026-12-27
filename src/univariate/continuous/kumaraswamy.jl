@@ -53,13 +53,14 @@ function logpdf(d::Kumaraswamy, x::Real)
     a, b = params(d)
     _x = clamp(x, 0, 1)  # Ensures we can still get a value when outside the support
     y = log(a) + log(b) + xlogy(a - 1, _x) + xlog1py(b - 1, -_x^a)
-    return x < 0 || x > 1 ? oftype(y, -Inf) : y
+    outofsupport = (x < 0) | (x > 1)
+    return ifelse(outofsupport, oftype(y, -Inf), y)
 end
 
 function ccdf(d::Kumaraswamy, x::Real)
     a, b = params(d)
     y = (1 - clamp(x, 0, 1)^a)^b
-    return x < 0 ? one(y) : (x > 1 ? zero(y) : y)
+    return ifelse(x < 0, one(y), ifelse(x > 1, zero(y), y))
 end
 
 cdf(d::Kumaraswamy, x::Real) = 1 - ccdf(d, x)
@@ -67,7 +68,7 @@ cdf(d::Kumaraswamy, x::Real) = 1 - ccdf(d, x)
 function logccdf(d::Kumaraswamy, x::Real)
     a, b = params(d)
     y = b * log1p(-clamp(x, 0, 1)^a)
-    return x < 0 ? zero(y) : (x > 1 ? oftype(y, -Inf) : y)
+    return ifelse(x < 0, zero(y), ifelse(x > 1, oftype(y, -Inf), y))
 end
 
 logcdf(d::Kumaraswamy, x::Real) = log1mexp(logccdf(d, x))
@@ -88,7 +89,8 @@ function gradlogpdf(d::Kumaraswamy, x::Real)
     _x = clamp(x, 0, 1)
     _xᵃ = _x^a
     y = (a * (b * _xᵃ - 1) + (1 - _xᵃ)) / (_x * (_xᵃ - 1))
-    return x < 0 || x > 1 ? oftype(y, -Inf) : y
+    outofsupport = (x < 0) | (x > 1)
+    return ifelse(outofsupport, oftype(y, -Inf), y)
 end
 
 ### Sampling

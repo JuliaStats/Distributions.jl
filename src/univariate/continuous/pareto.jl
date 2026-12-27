@@ -84,12 +84,18 @@ entropy(d::Pareto) = ((α, θ) = params(d); log(θ / α) + 1 / α + 1)
 
 function pdf(d::Pareto{T}, x::Real) where T<:Real
     (α, θ) = params(d)
-    x >= θ ? α * (θ / x)^α * (1/x) : zero(T)
+    in_supp = x >= θ
+    y = ifelse(in_supp, x, θ)
+    res = α * (θ / y)^α * (1 / y)
+    return ifelse(in_supp, res, zero(res))
 end
 
 function logpdf(d::Pareto{T}, x::Real) where T<:Real
     (α, θ) = params(d)
-    x >= θ ? log(α) + α * log(θ) - (α + 1) * log(x) : -T(Inf)
+    in_supp = x >= θ
+    y = ifelse(in_supp, x, θ)
+    res = log(α) + α * log(θ) - (α + 1) * log(y)
+    return ifelse(in_supp, res, oftype(res, -Inf))
 end
 
 function ccdf(d::Pareto, x::Real)

@@ -70,18 +70,22 @@ entropy(d::Rayleigh{T}) where {T<:Real} = 1 - T(logtwo)/2 + T(MathConstants.γ)/
 
 function pdf(d::Rayleigh{T}, x::Real) where T<:Real
     σ2 = d.σ^2
-    x > 0 ? (x / σ2) * exp(- (x^2) / (2σ2)) : zero(T)
+    res = (x / σ2) * exp(-(x^2) / (2σ2))
+    return ifelse(x > 0, res, zero(res))
 end
 
 function logpdf(d::Rayleigh{T}, x::Real) where T<:Real
     σ2 = d.σ^2
-    x > 0 ? log(x / σ2) - (x^2) / (2σ2) : -T(Inf)
+    in_supp = x > 0
+    y = ifelse(in_supp, x, one(x))
+    res = log(y / σ2) - (y^2) / (2σ2)
+    return ifelse(in_supp, res, oftype(res, -Inf))
 end
 
 function logccdf(d::Rayleigh, x::Real)
     z = - x^2 / (2 * d.σ^2)
     # return negative zero so that cdf is +0, not -0
-    return x > 0 ? z : isnan(x) ? oftype(z, NaN) : -zero(z)
+    return ifelse(x > 0, z, ifelse(isnan(x), oftype(z, NaN), -zero(z)))
 end
 ccdf(d::Rayleigh, x::Real) = exp(logccdf(d, x))
 

@@ -93,27 +93,24 @@ entropy(d::TriangularDist{T}) where {T<:Real} = one(T)/2 + log((d.b - d.a) / 2)
 
 function pdf(d::TriangularDist, x::Real)
     a, b, c = params(d)
-    res = if x < c
-        2 * (x - a) / ((b - a) * (c - a))
-    elseif x > c
-        2 * (b - x) / ((b - a) * (b - c))
-    else
-        # Handle x == c separately to avoid `NaN` if `c == a` or `c == b`
-        oftype(x - a, 2) / (b - a)
-    end
-    return insupport(d, x) ? res : zero(res)
+    # Handle x == c separately to avoid `NaN` if `c == a` or `c == b`
+    res_lo = 2 * (x - a) / ((b - a) * (c - a))
+    res_hi = 2 * (b - x) / ((b - a) * (b - c))
+    res_eq = oftype(x - a, 2) / (b - a)
+    res = ifelse(x < c, res_lo, ifelse(x > c, res_hi, res_eq))
+    return ifelse(insupport(d, x), res, zero(res))
 end
 logpdf(d::TriangularDist, x::Real) = log(pdf(d, x))
 
 function cdf(d::TriangularDist, x::Real)
     a, b, c = params(d)
-    if x < c
-        res = ((x - a) / (b - a)) * ((x - a) / (c - a))
-        return x < a ? zero(res) : res
-    else
-        res = 1 - ((b - x) / (b - a)) * ((b - x) / (b - c))
-        return x ≥ b ? one(res) : res
-    end
+    res_lo = ((x - a) / (b - a)) * ((x - a) / (c - a))
+    res_hi = 1 - ((b - x) / (b - a)) * ((b - x) / (b - c))
+    return ifelse(
+        x < c,
+        ifelse(x < a, zero(res_lo), res_lo),
+        ifelse(x ≥ b, one(res_hi), res_hi),
+    )
 end
 
 function quantile(d::TriangularDist, p::Real)
@@ -121,8 +118,11 @@ function quantile(d::TriangularDist, p::Real)
     c_m_a = c - a
     b_m_a = b - a
     rl = c_m_a / b_m_a
-    p <= rl ? a + sqrt(b_m_a * c_m_a * p) :
-              b - sqrt(b_m_a * (b - c) * (1 - p))
+    return ifelse(
+        p <= rl,
+        a + sqrt(b_m_a * c_m_a * p),
+        b - sqrt(b_m_a * (b - c) * (1 - p)),
+    )
 end
 
 """
@@ -201,6 +201,9 @@ function rand(rng::AbstractRNG, d::TriangularDist)
     (a, b, c) = params(d)
     b_m_a = b - a
     u = rand(rng)
-    b_m_a * u < (c - a) ? d.a + sqrt(u * b_m_a * (c - a)) :
-                          d.b - sqrt((1 - u) * b_m_a * (b - c))
+    return ifelse(
+        b_m_a * u < (c - a),
+        a + sqrt(u * b_m_a * (c - a)),
+        b - sqrt((1 - u) * b_m_a * (b - c)),
+    )
 end

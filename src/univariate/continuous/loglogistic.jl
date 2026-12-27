@@ -76,19 +76,19 @@ entropy(d::LogLogistic) = log(d.α / d.β) + 2
 
 function pdf(d::LogLogistic, x::Real)
     (; α, β) = d
-    insupport = x > 0
-    _x = insupport ? x : zero(x)
+    in_supp = x > 0
+    _x = ifelse(in_supp, x, zero(x))
     xoαβ = (_x / α)^β
     res = (β / _x) / ((1 + xoαβ) * (1 + inv(xoαβ)))
-    return insupport ? res : zero(res)
+    return ifelse(in_supp, res, zero(res))
 end
 function logpdf(d::LogLogistic, x::Real)
     (; α, β) = d
-    insupport = x > 0
-    _x = insupport ? x : zero(x)
+    in_supp = x > 0
+    _x = ifelse(in_supp, x, zero(x))
     βlogxoα = β * log(_x / α)
     res = log(β / _x) - (log1pexp(βlogxoα) + log1pexp(-βlogxoα))
-    return insupport ? res : oftype(res, -Inf)
+    return ifelse(in_supp, res, oftype(res, -Inf))
 end
 
 cdf(d::LogLogistic, x::Real) = inv(1 + (max(x, 0) / d.α)^(-d.β))

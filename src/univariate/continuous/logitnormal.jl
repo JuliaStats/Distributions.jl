@@ -116,23 +116,17 @@ end
 # Ref https://github.com/JuliaStats/Distributions.jl/pull/2003
 
 function pdf(d::LogitNormal, x::Real)
-    if x ≤ zero(x) || x ≥ oneunit(x)
-        logitx = oftype(float(x), -Inf)
-        z = oneunit(x * (1 - x))
-    else
-        logitx = logit(x)
-        z = x * (1 - x)
-    end
+    outofsupport = (x ≤ zero(x)) | (x ≥ oneunit(x))
+    y = ifelse(outofsupport, zero(x), x)
+    logitx = ifelse(outofsupport, oftype(float(x), -Inf), logit(y))
+    z = ifelse(outofsupport, oneunit(x * (1 - x)), x * (1 - x))
     return StatsFuns.normpdf(d.μ, d.σ, logitx) / z
 end
 function logpdf(d::LogitNormal, x::Real)
-    if x ≤ zero(x) || x ≥ one(x)
-        logitx = oftype(float(x), -Inf)
-        z = zero(float(x))
-    else
-        logitx = logit(x)
-        z = log(x * (1 - x))
-    end
+    outofsupport = (x ≤ zero(x)) | (x ≥ oneunit(x))
+    y = ifelse(outofsupport, zero(x), x)
+    logitx = ifelse(outofsupport, oftype(float(x), -Inf), logit(y))
+    z = ifelse(outofsupport, zero(float(x)), log(ifelse(outofsupport, oneunit(x * (1 - x)), x * (1 - x))))
     return StatsFuns.normlogpdf(d.μ, d.σ, logitx) - z
 end
 
@@ -147,10 +141,10 @@ invlogcdf(d::LogitNormal, lq::Real) = logistic(StatsFuns.norminvlogcdf(d.μ, d.�
 invlogccdf(d::LogitNormal, lq::Real) = logistic(StatsFuns.norminvlogccdf(d.μ, d.σ, lq))
 
 function gradlogpdf(d::LogitNormal, x::Real)
-    outofsupport = x ≤ zero(x) || x ≥ oneunit(x)
-    y = outofsupport ? zero(x) : x
+    outofsupport = (x ≤ zero(x)) | (x ≥ oneunit(x))
+    y = ifelse(outofsupport, zero(x), x)
     z = ((d.μ - logit(y)) / d.σ^2 + 2 * y - 1) / (y * (1 - y))
-    return outofsupport ? zero(z) : z
+    return ifelse(outofsupport, zero(z), z)
 end
 
 # mgf(d::LogitNormal)

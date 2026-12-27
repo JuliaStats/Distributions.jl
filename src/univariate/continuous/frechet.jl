@@ -109,12 +109,11 @@ end
 
 function logpdf(d::Frechet{T}, x::Real) where T<:Real
     (α, θ) = params(d)
-    if x > 0
-        z = θ / x
-        return log(α / θ) + (1 + α) * log(z) - z^α
-    else
-        return -T(Inf)
-    end
+    in_supp = x > 0
+    y = ifelse(in_supp, x, one(x))
+    z = θ / y
+    res = log(α / θ) + (1 + α) * log(z) - z^α
+    return ifelse(in_supp, res, oftype(res, -Inf))
 end
 
 zval(d::Frechet, x::Real) = (d.θ / max(x, 0))^d.α
@@ -132,7 +131,10 @@ invlogccdf(d::Frechet, lp::Real) = xval(d, -log1mexp(lp))
 
 function gradlogpdf(d::Frechet{T}, x::Real) where T<:Real
     (α, θ) = params(d)
-    insupport(Frechet, x) ? -(α + 1) / x + α * (θ^α) * x^(-α-1)  : zero(T)
+    in_supp = insupport(Frechet, x)
+    y = ifelse(in_supp, x, one(x))
+    res = -(α + 1) / y + α * (θ^α) * y^(-α - 1)
+    return ifelse(in_supp, res, zero(res))
 end
 
 ## Sampling
