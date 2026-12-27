@@ -102,6 +102,7 @@ const tests = [
     "reshaped",
     "univariate/continuous/skewedexponentialpower",
     "univariate/discrete/discreteuniform",
+    "univariate/discrete/wallenius",
     "univariate/continuous/tdist",
     "univariate/orderstatistic",
     "multivariate/jointorderstatistics",
