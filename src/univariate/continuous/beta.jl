@@ -62,7 +62,21 @@ namedparams(d::Beta) = (; d.α, d.β)
 
 #### Statistics
 
-mean(d::Beta) = ((α, β) = params(d); α / (α + β))
+# Normalize finite shapes when their unscaled sum overflows.
+function _beta_scaled_shapes(α, β)
+    scale = max(α, β)
+    return α / scale, β / scale, scale
+end
+
+function mean(d::Beta)
+    α, β = params(d)
+    s = α + β
+    if isinf(s) && isfinite(α) && isfinite(β)
+        a, b, _ = _beta_scaled_shapes(α, β)
+        return a / (a + b)
+    end
+    return α / s
+end
 
 function mode(d::Beta; check_args::Bool=true)
     α, β = params(d)
@@ -71,7 +85,12 @@ function mode(d::Beta; check_args::Bool=true)
         (α, α > 1, "mode is defined only when α > 1."),
         (β, β > 1, "mode is defined only when β > 1."),
     )
-    return (α - 1) / (α + β - 2)
+    s = α + β
+    if isinf(s) && isfinite(α) && isfinite(β)
+        a, b, _ = _beta_scaled_shapes(α - 1, β - 1)
+        return a / (a + b)
+    end
+    return (α - 1) / (s - 2)
 end
 
 modes(d::Beta) = [mode(d)]
@@ -79,7 +98,12 @@ modes(d::Beta) = [mode(d)]
 function var(d::Beta)
     (α, β) = params(d)
     s = α + β
-    return (α * β) / (abs2(s) * (s + 1))
+    if isinf(s) && isfinite(α) && isfinite(β)
+        a, b, scale = _beta_scaled_shapes(α, β)
+        t = a + b
+        return (a / t) * (b / t) / (t + inv(scale)) / scale
+    end
+    return (α / s) * (β / s) / (s + 1)
 end
 
 meanlogx(d::Beta) = ((α, β) = params(d); digamma(α) - digamma(α + β))
