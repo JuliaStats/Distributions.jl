@@ -48,6 +48,9 @@ end
 function rand(rng::AbstractRNG, d::Product{S,T,<:FillArrays.AbstractFill{T,1}}) where {S<:ValueSupport,T<:UnivariateDistribution{S}}
     return rand(rng, first(d.v), size(d))
 end
+function _rand(rng::AbstractRNG, d::Product{S,T,<:FillArrays.AbstractFill{T,1}}, n::Int) where {S<:ValueSupport,T<:UnivariateDistribution{S}}
+    return rand(rng, first(d.v), (length(d), n))
+end
 function rand!(rng::AbstractRNG, d::Product{S,T,<:FillArrays.AbstractFill{T,1}}, x::AbstractVector{<:Real}) where {S<:ValueSupport,T<:UnivariateDistribution{S}}
     _check_rand_size(d, x)
     rand!(rng, first(d.v), x)

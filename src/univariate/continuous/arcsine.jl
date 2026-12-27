@@ -98,3 +98,17 @@ function gradlogpdf(d::Arcsine{T}, x::R) where {T, R <: Real}
     x == b && return TP(Inf)
     return TP(0.5 * (inv(b - x) - inv(x - a)))
 end
+
+#### Sampling
+
+function _rand(rng::AbstractRNG, d::Arcsine, dims::Dims)
+    FT = float(partype(d))
+    if FT <: AbstractFloat || !(FT <: Real)
+        u = rand(rng, FT, dims)
+        let a = d.a, span = d.b - d.a
+            map!(x -> a + abs2(sin(halfπ * x)) * span, u, u)
+        end
+        return u
+    end
+    return invoke(_rand, Tuple{AbstractRNG,Sampleable{Univariate},Dims}, rng, d, dims)
+end

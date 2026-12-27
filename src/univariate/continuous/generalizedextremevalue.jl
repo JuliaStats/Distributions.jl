@@ -252,3 +252,15 @@ function rand(rng::AbstractRNG, d::GeneralizedExtremeValue)
 
     return μ + σ * rd
 end
+
+function _rand(rng::AbstractRNG, d::GeneralizedExtremeValue, dims::Dims)
+    u = rand(rng, Float64, dims)
+    T = promote_type(Float64, float(partype(d)))
+    let μ = d.μ, σ = d.σ, ξ = d.ξ
+        if abs(ξ) < eps(one(ξ))
+            return _map_rand_u(x -> μ - σ * log(-log(1 - x)), u, T)
+        else
+            return _map_rand_u(x -> μ + σ * (expm1(-ξ * log(-log(1 - x))) / ξ), u, T)
+        end
+    end
+end

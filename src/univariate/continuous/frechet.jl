@@ -138,3 +138,10 @@ end
 ## Sampling
 
 rand(rng::AbstractRNG, d::Frechet) = d.θ * randexp(rng) ^ (-1 / d.α)
+function _rand(rng::AbstractRNG, d::Frechet, dims::Dims)
+    z = randexp(rng, promote_type(Float64, float(partype(d))), dims)
+    let θ = d.θ, inv_neg_α = -1 / d.α
+        map!(x -> θ * x^inv_neg_α, z, z)
+    end
+    return z
+end

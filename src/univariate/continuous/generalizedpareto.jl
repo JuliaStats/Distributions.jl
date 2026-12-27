@@ -195,3 +195,15 @@ function rand(rng::AbstractRNG, d::GeneralizedPareto)
 
     return d.μ + d.σ * rd
 end
+
+function _rand(rng::AbstractRNG, d::GeneralizedPareto, dims::Dims)
+    u = rand(rng, Float64, dims)
+    T = promote_type(Float64, float(partype(d)))
+    let μ = d.μ, σ = d.σ, ξ = d.ξ
+        if abs(ξ) < eps()
+            return _map_rand_u(x -> μ - σ * log(1 - x), u, T)
+        else
+            return _map_rand_u(x -> μ + σ * (expm1(-ξ * log(1 - x)) / ξ), u, T)
+        end
+    end
+end

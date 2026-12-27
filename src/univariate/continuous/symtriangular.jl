@@ -127,3 +127,13 @@ end
 #### Sampling
 
 rand(rng::AbstractRNG, d::SymTriangularDist) = xval(d, rand(rng) - rand(rng))
+function _rand(rng::AbstractRNG, d::SymTriangularDist, dims::Dims)
+    u = rand(rng, Float64, dims)
+    let μ = d.μ, σ = d.σ
+        return _map_rand_u(
+            x -> μ + σ * ifelse(x < 1 // 2, sqrt(2 * x) - 1, 1 - sqrt(2 * (1 - x))),
+            u,
+            promote_type(Float64, float(partype(d))),
+        )
+    end
+end

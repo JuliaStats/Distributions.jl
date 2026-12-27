@@ -152,6 +152,17 @@ Base.:*(c::Real, d::Uniform) = Uniform(minmax(c * d.a, c * d.b)...)
 #### Sampling
 
 rand(rng::AbstractRNG, d::Uniform{T}) where {T} = d.a + (d.b - d.a) * rand(rng, float(T))
+function _rand(rng::AbstractRNG, d::Uniform{T}, dims::Dims) where {T}
+    FT = float(T)
+    if FT <: AbstractFloat || !(FT <: Real)
+        u = rand(rng, FT, dims)
+        let a = d.a, span = d.b - d.a
+            map!(x -> a + x * span, u, u)
+        end
+        return u
+    end
+    return invoke(_rand, Tuple{AbstractRNG,Sampleable{Univariate},Dims}, rng, d, dims)
+end
 
 rand!(rng::AbstractRNG, d::Uniform, A::AbstractArray{<:Real}) =
     A .= Base.Fix1(quantile, d).(rand!(rng, A))

@@ -106,6 +106,13 @@ cf(d::Exponential, t::Real) = 1/(1 - t * im * scale(d))
 
 #### Sampling
 rand(rng::AbstractRNG, d::Exponential{T}) where {T} = xval(d, randexp(rng, float(T)))
+function _rand(rng::AbstractRNG, d::Exponential{T}, dims::Dims) where {T}
+    z = randexp(rng, float(T), dims)
+    let θ = d.θ
+        map!(x -> x * θ, z, z)
+    end
+    return z
+end
 
 function rand!(rng::AbstractRNG, d::Exponential, A::AbstractArray{<:Real})
     randexp!(rng, A)

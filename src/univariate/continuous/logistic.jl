@@ -105,3 +105,17 @@ function cf(d::Logistic, t::Real)
     a = (π * t) * d.θ
     a == zero(a) ? complex(one(a)) : cis(t * d.μ) * (a / sinh(a))
 end
+
+#### Sampling
+
+function _rand(rng::AbstractRNG, d::Logistic, dims::Dims)
+    FT = float(partype(d))
+    if FT <: AbstractFloat || !(FT <: Real)
+        u = rand(rng, FT, dims)
+        let μ = d.μ, θ = d.θ
+            map!(x -> μ + θ * logit(x), u, u)
+        end
+        return u
+    end
+    return invoke(_rand, Tuple{AbstractRNG,Sampleable{Univariate},Dims}, rng, d, dims)
+end

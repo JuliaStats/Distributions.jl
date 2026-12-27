@@ -157,6 +157,15 @@ function rand(rng::AbstractRNG, d::UnivariateDistribution)
     return quantile(d, rand(rng, float(partype(d))))
 end
 
+function _map_rand_u(f::F, u, ::Type{T}) where {F,T}
+    if T === Float64
+        map!(f, u, u)
+        return u
+    else
+        return map(f, u)
+    end
+end
+
 ## statistics
 
 """
