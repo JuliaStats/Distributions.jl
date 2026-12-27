@@ -132,22 +132,11 @@ struct NormalStats <: SufficientStats
     tw::Float64    # total sample weight
 end
 
-function suffstats(::Type{<:Normal}, x::AbstractArray{T}) where T<:Real
+function suffstats(::Type{<:Normal}, x::AbstractArray{<:Real})
     n = length(x)
-
-    # compute s
-    s = zero(T) + zero(T)
-    for i in eachindex(x)
-        s += x[i]
-    end
+    s = sum(x)
     m = s / n
-
-    # compute s2
-    s2 = zero(m)
-    for i in eachindex(x)
-        s2 += abs2(x[i] - m)
-    end
-
+    s2 = sum(xi -> abs2(xi - m), x; init=zero(m))
     NormalStats(s, m, s2, n)
 end
 
