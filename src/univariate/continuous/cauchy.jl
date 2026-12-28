@@ -104,6 +104,20 @@ cf(d::Cauchy, t::Real) = exp(im * (t * d.μ) - d.σ * abs(t))
 Base.:+(d::Cauchy, c::Real) = Cauchy(d.μ + c, d.σ)
 Base.:*(c::Real, d::Cauchy) = Cauchy(c * d.μ, abs(c) * d.σ)
 
+#### Sampling
+
+function _rand(rng::AbstractRNG, d::Cauchy, dims::Dims)
+    FT = float(partype(d))
+    if FT <: AbstractFloat || !(FT <: Real)
+        u = rand(rng, FT, dims)
+        let μ = d.μ, σ = d.σ
+            map!(x -> μ + σ * tan(π * (x - 1 // 2)), u, u)
+        end
+        return u
+    end
+    return invoke(_rand, Tuple{AbstractRNG,Sampleable{Univariate},Dims}, rng, d, dims)
+end
+
 #### Fitting
 
 # Note: this is not a Maximum Likelihood estimator

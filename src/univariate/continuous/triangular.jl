@@ -204,3 +204,17 @@ function rand(rng::AbstractRNG, d::TriangularDist)
     b_m_a * u < (c - a) ? d.a + sqrt(u * b_m_a * (c - a)) :
                           d.b - sqrt((1 - u) * b_m_a * (b - c))
 end
+function _rand(rng::AbstractRNG, d::TriangularDist, dims::Dims)
+    u = rand(rng, Float64, dims)
+    let a = d.a, b = d.b, b_m_a = b - a, c_m_a = d.c - a, b_m_c = b - d.c
+        return _map_rand_u(
+            x -> ifelse(
+                b_m_a * x < c_m_a,
+                a + sqrt(x * b_m_a * c_m_a),
+                b - sqrt((1 - x) * b_m_a * b_m_c),
+            ),
+            u,
+            promote_type(Float64, float(partype(d))),
+        )
+    end
+end

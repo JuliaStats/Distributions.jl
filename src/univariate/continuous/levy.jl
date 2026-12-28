@@ -102,3 +102,10 @@ end
 #### Sampling
 
 rand(rng::AbstractRNG, d::Levy) = d.μ + d.σ / randn(rng)^2
+function _rand(rng::AbstractRNG, d::Levy, dims::Dims)
+    z = randn(rng, promote_type(Float64, float(partype(d))), dims)
+    let μ = d.μ, σ = d.σ
+        map!(x -> μ + σ / x^2, z, z)
+    end
+    return z
+end

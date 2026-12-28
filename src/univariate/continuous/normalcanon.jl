@@ -88,6 +88,13 @@ invlogccdf(d::NormalCanon, lp::Real) = xval(d, norminvlogccdf(lp))
 #### Sampling
 
 rand(rng::AbstractRNG, cf::NormalCanon) = xval(cf, randn(rng))
+function _rand(rng::AbstractRNG, cf::NormalCanon, dims::Dims)
+    z = randn(rng, promote_type(Float64, float(partype(cf))), dims)
+    let μ = cf.μ, sqrtλ = sqrt(cf.λ)
+        map!(x -> μ + x / sqrtλ, z, z)
+    end
+    return z
+end
 
 function rand!(rng::AbstractRNG, cf::NormalCanon, A::AbstractArray{<:Real})
     randn!(rng, A)

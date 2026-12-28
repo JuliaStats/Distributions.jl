@@ -146,6 +146,13 @@ function rand(
 )
     return rand(rng, first(d.dists), size(d))
 end
+function _rand(
+    rng::AbstractRNG,
+    d::FillArrayOfUnivariateDistribution{1},
+    n::Int,
+)
+    return rand(rng, first(d.dists), (length(d), n))
+end
 function rand!(
     rng::AbstractRNG,
     d::FillArrayOfUnivariateDistribution{N},

@@ -115,6 +115,13 @@ Base.:*(c::Real, d::Normal) = Normal(c * d.μ, abs(c) * d.σ)
 xval(d::Normal, z::Real) = muladd(d.σ, z, d.μ)
 
 rand(rng::AbstractRNG, d::Normal{T}) where {T} = xval(d, randn(rng, float(T)))
+function _rand(rng::AbstractRNG, d::Normal{T}, dims::Dims) where {T}
+    z = randn(rng, float(T), dims)
+    let μ = d.μ, σ = d.σ
+        map!(x -> muladd(σ, x, μ), z, z)
+    end
+    return z
+end
 function rand!(rng::AbstractRNG, d::Normal, A::AbstractArray{<:Real})
     randn!(rng, A)
     map!(Base.Fix1(xval, d), A, A)

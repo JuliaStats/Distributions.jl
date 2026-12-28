@@ -109,6 +109,12 @@ function rand(rng::AbstractRNG, d::LogLogistic)
     u = rand(rng)
     return d.α * (u / (1 - u))^(inv(d.β))
 end
+function _rand(rng::AbstractRNG, d::LogLogistic, dims::Dims)
+    u = rand(rng, Float64, dims)
+    let α = d.α, invβ = inv(d.β)
+        return _map_rand_u(x -> α * (x / (1 - x))^invβ, u, promote_type(Float64, float(partype(d))))
+    end
+end
 function rand!(rng::AbstractRNG, d::LogLogistic, A::AbstractArray{<:Real})
     rand!(rng, A)
     let α = d.α, invβ = inv(d.β)

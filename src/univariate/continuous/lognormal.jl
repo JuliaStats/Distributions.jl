@@ -149,6 +149,13 @@ end
 xval(d::LogNormal, z::Real) = exp(muladd(d.σ, z, d.μ))
 
 rand(rng::AbstractRNG, d::LogNormal) = xval(d, randn(rng))
+function _rand(rng::AbstractRNG, d::LogNormal, dims::Dims)
+    z = randn(rng, promote_type(Float64, float(partype(d))), dims)
+    let μ = d.μ, σ = d.σ
+        map!(x -> exp(muladd(σ, x, μ)), z, z)
+    end
+    return z
+end
 function rand!(rng::AbstractRNG, d::LogNormal, A::AbstractArray{<:Real})
     randn!(rng, A)
     map!(Base.Fix1(xval, d), A, A)

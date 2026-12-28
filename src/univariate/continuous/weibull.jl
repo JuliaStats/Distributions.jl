@@ -133,6 +133,13 @@ end
 #### Sampling
 
 rand(rng::AbstractRNG, d::Weibull) = xval(d, randexp(rng))
+function _rand(rng::AbstractRNG, d::Weibull, dims::Dims)
+    z = randexp(rng, promote_type(Float64, float(partype(d))), dims)
+    let θ = d.θ, invα = 1 / d.α
+        map!(x -> θ * x^invα, z, z)
+    end
+    return z
+end
 
 #### Fit model
 

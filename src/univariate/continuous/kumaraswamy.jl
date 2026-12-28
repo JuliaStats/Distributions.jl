@@ -94,6 +94,17 @@ end
 ### Sampling
 
 # `rand`: Uses fallback inversion sampling method
+function _rand(rng::AbstractRNG, d::Kumaraswamy, dims::Dims)
+    FT = float(partype(d))
+    if FT <: AbstractFloat || !(FT <: Real)
+        u = rand(rng, FT, dims)
+        let inva = inv(d.a), invb = inv(d.b)
+            map!(x -> (1 - (1 - x)^invb)^inva, u, u)
+        end
+        return u
+    end
+    return invoke(_rand, Tuple{AbstractRNG,Sampleable{Univariate},Dims}, rng, d, dims)
+end
 
 ### Statistics
 

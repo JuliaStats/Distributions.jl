@@ -69,6 +69,20 @@ function quantile(d::LogUniform, p::Real)
     exp(p1 * log(b/a)) * a
 end
 
+#### Sampling
+
+function _rand(rng::AbstractRNG, d::LogUniform, dims::Dims)
+    FT = float(partype(d))
+    if FT <: AbstractFloat || !(FT <: Real)
+        u = rand(rng, FT, dims)
+        let a = d.a, log_b_over_a = log(d.b / a)
+            map!(x -> exp(x * log_b_over_a) * a, u, u)
+        end
+        return u
+    end
+    return invoke(_rand, Tuple{AbstractRNG,Sampleable{Univariate},Dims}, rng, d, dims)
+end
+
 function kldivergence(p::LogUniform, q::LogUniform)
     ap, bp, aq, bq = promote(params(p)..., params(q)...)
     finite = aq <= ap < bp <= bq

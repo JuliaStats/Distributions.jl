@@ -95,6 +95,13 @@ invlogccdf(d::JohnsonSU, lq::Real) = xval(d, norminvlogccdf(lq))
 #### Sampling
 
 rand(rng::AbstractRNG, d::JohnsonSU) = xval(d, randn(rng, float(partype(d))))
+function _rand(rng::AbstractRNG, d::JohnsonSU, dims::Dims)
+    z = randn(rng, float(partype(d)), dims)
+    let ξ = d.ξ, λ = d.λ, γ = d.γ, δ = d.δ
+        map!(x -> λ * sinh((x - γ) / δ) + ξ, z, z)
+    end
+    return z
+end
 
 ## Fitting
 

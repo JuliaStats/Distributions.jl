@@ -57,6 +57,13 @@ partype(::Gumbel{T}) where {T} = T
 function rand(rng::AbstractRNG, d::Gumbel{T}) where {T}
     return d.μ - d.θ * log(randexp(rng, float(T)))
 end
+function _rand(rng::AbstractRNG, d::Gumbel{T}, dims::Dims) where {T}
+    x = randexp(rng, float(T), dims)
+    let μ = d.μ, θ = d.θ
+        map!(z -> μ - θ * log(z), x, x)
+    end
+    return x
+end
 function rand!(rng::AbstractRNG, d::Gumbel, x::AbstractArray{<:Real})
     randexp!(rng, x)
     x .= d.μ .- d.θ .* log.(x)
