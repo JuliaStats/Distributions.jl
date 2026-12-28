@@ -691,6 +691,7 @@ const continuous_distributions = [
     "chernoff",
     "chisq",    # Chi depends on Chisq
     "chi",
+    "continuousbernoulli",
     "cosine",
     "epanechnikov",
     "exponential",

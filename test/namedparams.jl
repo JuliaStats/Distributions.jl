@@ -17,6 +17,7 @@ using Distributions: namedparams
         Chernoff(),
         Chi(3.0),
         Chisq(3.0),
+        ContinuousBernoulli(0.3),
         Cosine(0.0, 1.0),
         Epanechnikov(0.0, 1.0),
         Erlang(3, 2.0),

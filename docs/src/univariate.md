@@ -220,6 +220,13 @@ plotdensity((0, 9), Chisq, (3,)) # hide
 ```
 
 ```@docs
+ContinuousBernoulli
+```
+```@example plotdensity
+plotdensity((0, 1), ContinuousBernoulli, (0.3,)) # hide
+```
+
+```@docs
 Cosine
 ```
 ```@example plotdensity
