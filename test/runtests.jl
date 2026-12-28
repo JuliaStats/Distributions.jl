@@ -32,6 +32,7 @@ const tests = [
     "multivariate/mvlognormal",
     "types", # extra file compared to /src
     "utils",
+    "branchless", # extra file compared to /src
     "sparseconnectivitytracer", # extra file compared to /src
     "samplers",
     "univariate/discrete/categorical",

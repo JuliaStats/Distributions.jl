@@ -103,23 +103,16 @@ end
 # Ref https://github.com/JuliaStats/Distributions.jl/pull/2003
 
 function pdf(d::LogNormal, x::Real)
-    if x ≤ zero(x)
-        logx = log(zero(x))
-        x = one(x)
-    else
-        logx = log(x)
-    end
-    return StatsFuns.normpdf(d.μ, d.σ, logx) / x
+    outofsupport = x ≤ zero(x)
+    logx = log(ifelse(outofsupport, zero(x), x))
+    denom = ifelse(outofsupport, one(x), x)
+    return StatsFuns.normpdf(d.μ, d.σ, logx) / denom
 end
 
 function logpdf(d::LogNormal, x::Real)
-    if x ≤ zero(x)
-        logx = log(zero(x))
-        b = zero(logx)
-    else
-        logx = log(x)
-        b = logx
-    end
+    outofsupport = x ≤ zero(x)
+    logx = log(ifelse(outofsupport, zero(x), x))
+    b = ifelse(outofsupport, zero(logx), logx)
     return StatsFuns.normlogpdf(d.μ, d.σ, logx) - b
 end
 
@@ -135,9 +128,9 @@ invlogccdf(d::LogNormal, lq::Real) = exp(StatsFuns.norminvlogccdf(d.μ, d.σ, lq
 
 function gradlogpdf(d::LogNormal, x::Real)
     outofsupport = x ≤ zero(x)
-    y = outofsupport ? one(x) : x
+    y = ifelse(outofsupport, one(x), x)
     z = ((d.μ - log(y)) / d.σ^2 - 1) / y
-    return outofsupport ? zero(z) : z
+    return ifelse(outofsupport, zero(z), z)
 end
 
 # mgf(d::LogNormal)

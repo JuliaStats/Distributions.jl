@@ -55,7 +55,7 @@ end
 function pdf(d::LogUniform, x::Real)
     x1, a, b = promote(x, params(d)...) # ensure e.g. pdf(LogUniform(1,2), 1f0)::Float32
     res = inv(x1 * log(b / a))
-    return insupport(d, x1) ? res : zero(res)
+    return ifelse(insupport(d, x1), res, zero(res))
 end
 function cdf(d::LogUniform, x::Real)
     x1, a, b = promote(x, params(d)...) # ensure e.g. cdf(LogUniform(1,2), 1f0)::Float32

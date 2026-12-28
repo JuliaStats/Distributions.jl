@@ -75,16 +75,24 @@ entropy(d::Arcsine) = -0.24156447527049044469 + log(scale(d))
 ### Evaluation
 
 function pdf(d::Arcsine, x::Real)
-    insupport(d, x) ? one(d.a) / (π * sqrt((x - d.a) * (d.b - x))) : zero(d.a)
+    in_supp = insupport(d, x)
+    p = ifelse(in_supp, (x - d.a) * (d.b - x), one(d.a))
+    res = one(d.a) / (π * sqrt(p))
+    return ifelse(in_supp, res, zero(res))
 end
 
 function logpdf(d::Arcsine{T}, x::Real) where T<:Real
-    insupport(d, x) ? -(logπ + log((x - d.a) * (d.b - x))/2) : -T(Inf)
+    in_supp = insupport(d, x)
+    p = ifelse(in_supp, (x - d.a) * (d.b - x), one(d.a))
+    res = -(logπ + log(p) / 2)
+    return ifelse(in_supp, res, oftype(res, -Inf))
 end
 
-cdf(d::Arcsine{T}, x::Real) where {T<:Real} = x < d.a ? zero(T) :
-                              x > d.b ? one(T) :
-                              0.636619772367581343 * asin(sqrt((x - d.a) / (d.b - d.a)))
+function cdf(d::Arcsine{T}, x::Real) where {T<:Real}
+    y = clamp((x - d.a) / (d.b - d.a), 0, 1)
+    res = 0.636619772367581343 * asin(sqrt(y))
+    return ifelse(x < d.a, zero(res), ifelse(x > d.b, one(res), res))
+end
 
 quantile(d::Arcsine, p::Real) = location(d) + abs2(sin(halfπ * p)) * scale(d)
 
@@ -94,7 +102,8 @@ function gradlogpdf(d::Arcsine{T}, x::R) where {T, R <: Real}
     # on the bounds, we consider the gradient limit inside the domain
     # right side for the left bound,
     # left side for the right bound
-    a < x <= b || return TP(-Inf)
-    x == b && return TP(Inf)
-    return TP(0.5 * (inv(b - x) - inv(x - a)))
+    in_open = (a < x) & (x < b)
+    y = ifelse(in_open, x, (a + b) / 2)
+    res = convert(TP, 0.5 * (inv(b - y) - inv(y - a)))
+    return ifelse(in_open, res, ifelse(x == b, oftype(res, Inf), oftype(res, -Inf)))
 end

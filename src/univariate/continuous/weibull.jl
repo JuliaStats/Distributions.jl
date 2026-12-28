@@ -97,14 +97,16 @@ function pdf(d::Weibull, x::Real)
     α, θ = params(d)
     z = abs(x) / θ
     res = (α / θ) * z^(α - 1) * exp(-z^α)
-    x < 0 || isinf(x) ? zero(res) : res
+    outofsupport = (x < 0) | isinf(x)
+    return ifelse(outofsupport, zero(res), res)
 end
 
 function logpdf(d::Weibull, x::Real)
     α, θ = params(d)
     z = abs(x) / θ
     res = log(α / θ) + xlogy(α - 1, z) - z^α
-    x < 0 || isinf(x) ? oftype(res, -Inf) : res
+    outofsupport = (x < 0) | isinf(x)
+    return ifelse(outofsupport, oftype(res, -Inf), res)
 end
 
 zval(d::Weibull, x::Real) = (max(x, 0) / d.θ) ^ d.α
@@ -121,12 +123,11 @@ invlogcdf(d::Weibull, lp::Real) = xval(d, -log1mexp(lp))
 invlogccdf(d::Weibull, lp::Real) = xval(d, -lp)
 
 function gradlogpdf(d::Weibull{T}, x::Real) where T<:Real
-    if insupport(Weibull, x)
-        α, θ = params(d)
-        (α - 1) / x - α * x^(α - 1) / (θ^α)
-    else
-        zero(T)
-    end
+    in_supp = insupport(Weibull, x)
+    α, θ = params(d)
+    y = ifelse(in_supp, x, one(x))
+    res = (α - 1) / y - α * y^(α - 1) / (θ^α)
+    return ifelse(in_supp, res, zero(res))
 end
 
 

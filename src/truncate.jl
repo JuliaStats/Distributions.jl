@@ -61,7 +61,9 @@ function truncated(d::UnivariateDistribution, l::Real, ::Nothing)
 end
 truncated(d::UnivariateDistribution, ::Nothing, ::Nothing) = d
 function truncated(d::UnivariateDistribution, l::T, u::T) where {T <: Real}
-    l <= u || error("the lower bound must be less or equal than the upper bound")
+    if _arg_checkable(l) && _arg_checkable(u)
+        l <= u || error("the lower bound must be less or equal than the upper bound")
+    end
 
     # (log)lcdf = (log) P(X < l) where X ~ d
     loglcdf = _logcdf_noninclusive(d, l)
@@ -144,7 +146,7 @@ maximum(d::LeftTruncated) = maximum(d.untruncated)
 maximum(d::Truncated) = min(maximum(d.untruncated), d.upper)
 
 function insupport(d::Truncated{<:UnivariateDistribution,<:Union{Discrete,Continuous}}, x::Real)
-    return _in_closed_interval(x, d.lower, d.upper) && insupport(d.untruncated, x)
+    return _in_closed_interval(x, d.lower, d.upper) & insupport(d.untruncated, x)
 end
 
 ### evaluation
@@ -157,58 +159,58 @@ end
 
 function pdf(d::Truncated, x::Real)
     result = pdf(d.untruncated, x) / d.tp
-    return _in_closed_interval(x, d.lower, d.upper) ? result : zero(result)
+    return ifelse(_in_closed_interval(x, d.lower, d.upper), result, zero(result))
 end
 
 function logpdf(d::Truncated, x::Real)
     result = logpdf(d.untruncated, x) - d.logtp
-    return _in_closed_interval(x, d.lower, d.upper) ? result : oftype(result, -Inf)
+    return ifelse(_in_closed_interval(x, d.lower, d.upper), result, oftype(result, -Inf))
 end
 
 function cdf(d::Truncated, x::Real)
     result = clamp((cdf(d.untruncated, x) - d.lcdf) / d.tp, 0, 1)
     # Special cases for values outside of the support to avoid e.g. NaN issues with `Binomial`
-    return if d.lower !== nothing && x < d.lower
-        zero(result)
-    elseif d.upper !== nothing && x >= d.upper
-        one(result)
-    else
-        result
+    if d.upper !== nothing
+        result = ifelse(x >= d.upper, one(result), result)
     end
+    if d.lower !== nothing
+        result = ifelse(x < d.lower, zero(result), result)
+    end
+    return result
 end
 
 function logcdf(d::Truncated, x::Real)
     result = logsubexp(logcdf(d.untruncated, x), d.loglcdf) - d.logtp
-    return if d.lower !== nothing && x < d.lower
-        oftype(result, -Inf)
-    elseif d.upper !== nothing && x >= d.upper
-        zero(result)
-    else
-        result
+    if d.upper !== nothing
+        result = ifelse(x >= d.upper, zero(result), result)
     end
+    if d.lower !== nothing
+        result = ifelse(x < d.lower, oftype(result, -Inf), result)
+    end
+    return result
 end
 
 function ccdf(d::Truncated, x::Real)
     result = clamp((d.ucdf - cdf(d.untruncated, x)) / d.tp, 0, 1)
     # Special cases for values outside of the support to avoid e.g. NaN issues with `Binomial`
-    return if d.lower !== nothing && x <= d.lower
-        one(result)
-    elseif d.upper !== nothing && x > d.upper
-        zero(result)
-    else
-        result
+    if d.upper !== nothing
+        result = ifelse(x > d.upper, zero(result), result)
     end
+    if d.lower !== nothing
+        result = ifelse(x <= d.lower, one(result), result)
+    end
+    return result
 end
 
 function logccdf(d::Truncated, x::Real)
     result = logsubexp(logccdf(d.untruncated, x), log1p(-d.ucdf)) - d.logtp
-    return if d.lower !== nothing && x <= d.lower
-        zero(result)
-    elseif d.upper !== nothing && x > d.upper
-        oftype(result, -Inf)
-    else
-        result
+    if d.upper !== nothing
+        result = ifelse(x > d.upper, oftype(result, -Inf), result)
     end
+    if d.lower !== nothing
+        result = ifelse(x <= d.lower, zero(result), result)
+    end
+    return result
 end
 
 ## random number generation
@@ -259,6 +261,6 @@ include(joinpath("truncated", "discrete_uniform.jl"))
 #### Utilities
 
 # utilities to handle closed intervals represented with possibly `nothing` bounds
-_in_closed_interval(x::Real, l::Real, u::Real) = l ≤ x ≤ u
+_in_closed_interval(x::Real, l::Real, u::Real) = (l ≤ x) & (x ≤ u)
 _in_closed_interval(x::Real, ::Nothing, u::Real) = x ≤ u
 _in_closed_interval(x::Real, l::Real, ::Nothing) = x ≥ l

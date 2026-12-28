@@ -69,24 +69,32 @@ median(d::Levy{T}) where {T<:Real} = d.μ + d.σ / (2 * T(erfcinv(0.5))^2)
 
 function pdf(d::Levy{T}, x::Real) where T<:Real
     μ, σ = params(d)
-    if x <= μ
-        return zero(T)
-    end
-    z = x - μ
-    (sqrt(σ) / sqrt2π) * exp((-σ) / (2z)) / z^(3//2)
+    outofsupport = x <= μ
+    z = ifelse(outofsupport, one(x - μ), x - μ)
+    res = (sqrt(σ) / sqrt2π) * exp((-σ) / (2z)) / z^(3//2)
+    return ifelse(outofsupport, zero(res), res)
 end
 
 function logpdf(d::Levy{T}, x::Real) where T<:Real
     μ, σ = params(d)
-    if x <= μ
-        return T(-Inf)
-    end
-    z = x - μ
-    (log(σ) - log2π - σ / z - 3log(z))/2
+    outofsupport = x <= μ
+    z = ifelse(outofsupport, one(x - μ), x - μ)
+    res = (log(σ) - log2π - σ / z - 3log(z)) / 2
+    return ifelse(outofsupport, oftype(res, -Inf), res)
 end
 
-cdf(d::Levy{T}, x::Real) where {T<:Real} = x <= d.μ ? zero(T) : erfc(sqrt(d.σ / (2(x - d.μ))))
-ccdf(d::Levy{T}, x::Real) where {T<:Real} =  x <= d.μ ? one(T) : erf(sqrt(d.σ / (2(x - d.μ))))
+function cdf(d::Levy{T}, x::Real) where {T<:Real}
+    outofsupport = x <= d.μ
+    z = ifelse(outofsupport, one(x - d.μ), x - d.μ)
+    res = erfc(sqrt(d.σ / (2z)))
+    return ifelse(outofsupport, zero(res), res)
+end
+function ccdf(d::Levy{T}, x::Real) where {T<:Real}
+    outofsupport = x <= d.μ
+    z = ifelse(outofsupport, one(x - d.μ), x - d.μ)
+    res = erf(sqrt(d.σ / (2z)))
+    return ifelse(outofsupport, one(res), res)
+end
 
 quantile(d::Levy, p::Real) = d.μ + d.σ / (2*erfcinv(p)^2)
 cquantile(d::Levy, p::Real) = d.μ + d.σ / (2*erfinv(p)^2)
