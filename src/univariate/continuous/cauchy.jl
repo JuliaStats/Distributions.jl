@@ -78,22 +78,24 @@ logpdf(d::Cauchy, x::Real) = - (log1psq(zval(d, x)) + logπ + log(d.σ))
 
 function cdf(d::Cauchy, x::Real)
     μ, σ = params(d)
-    invπ * atan(x - μ, σ) + 1//2
+    atan(σ, μ - x) / π
 end
 
 function ccdf(d::Cauchy, x::Real)
     μ, σ = params(d)
-    invπ * atan(μ - x, σ) + 1//2
+    atan(σ, x - μ) / π
 end
 
 function quantile(d::Cauchy, p::Real)
     μ, σ = params(d)
-    μ + σ * tan(π * (p - 1//2))
+    sinπp, cosπp = sincospi(p)
+    μ - σ * (cosπp / sinπp)
 end
 
 function cquantile(d::Cauchy, p::Real)
     μ, σ = params(d)
-    μ + σ * tan(π * (1//2 - p))
+    sinπp, cosπp = sincospi(p)
+    μ + σ * (cosπp / sinπp)
 end
 
 mgf(d::Cauchy{T}, t::Real) where {T<:Real} = t == zero(t) ? one(T) : T(NaN)
