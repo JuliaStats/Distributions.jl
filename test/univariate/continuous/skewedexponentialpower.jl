@@ -109,8 +109,17 @@ using Test
         moments = [(2*p^(1/p))^k * ((-1)^k*α^(1+k) + (1-α)^(1+k)) * gamma((1+k)/p)/gamma(1/p) for k ∈ 1:4]
 
         @inferred var(d) ≈ moments[2] - moments[1]^2
-        @inferred skewness(d) ≈ moments[3] / (√(moments[2] - moments[1]^2))^3
-        @inferred kurtosis(d) ≈ (moments[4] / ((moments[2] - moments[1]^2))^2 - 3)
+        central3 = moments[3] - 3 * moments[1] * moments[2] + 2 * moments[1]^3
+        central4 = moments[4] - 4 * moments[1] * moments[3] + 6 * moments[1]^2 * moments[2] - 3 * moments[1]^4
+        @inferred skewness(d) ≈ central3 / (√(moments[2] - moments[1]^2))^3
+        @inferred kurtosis(d) ≈ (central4 / ((moments[2] - moments[1]^2))^2 - 3)
         test_distr(d, 10^6)
+
+        # p = 1 is the asymmetric Laplace distribution with κ² = α / (1 - α)
+        d = SkewedExponentialPower(0, 1, 1, 0.7)
+        κ = sqrt(0.7 / 0.3)
+        @test @inferred skewness(d) ≈ 2 * (1 - κ^6) / (1 + κ^4)^(3/2)
+        @test @inferred kurtosis(d) ≈ 6 * (1 + κ^8) / (1 + κ^4)^2
+        @test @inferred mode(d) == 0
     end
 end
