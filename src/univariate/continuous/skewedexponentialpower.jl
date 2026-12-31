@@ -65,7 +65,7 @@ scale(d::SkewedExponentialPower) = d.σ
 
 ### Statistics
 
-#Calculates the kth central moment of the SEPD
+# Calculates the log of the absolute value of the kth moment about μ of the SEPD
 function m_k(d::SkewedExponentialPower, k::Integer)
     _, σ, p, α = params(d)
     inv_p = inv(p)
@@ -77,10 +77,22 @@ end
 sgn(d::SkewedExponentialPower) = d.α > 1//2 ? -1 : 1
 
 mean(d::SkewedExponentialPower) = d.α == 1//2 ? float(d.μ) : sgn(d)*exp(m_k(d, 1)) + d.μ
-mode(d::SkewedExponentialPower) =  mean(d)
+mode(d::SkewedExponentialPower) = float(d.μ)
 var(d::SkewedExponentialPower) = exp(m_k(d, 2)) - exp(2*m_k(d, 1))
-skewness(d::SkewedExponentialPower) = d.α == 1//2 ? float(zero(partype(d))) : sgn(d)*exp(m_k(d, 3)) / (std(d))^3
-kurtosis(d::SkewedExponentialPower) = exp(m_k(d, 4))/var(d)^2 - 3
+function skewness(d::SkewedExponentialPower)
+    d.α == 1//2 && return float(zero(partype(d)))
+    m1 = exp(m_k(d, 1))
+    m2 = exp(m_k(d, 2))
+    m3 = exp(m_k(d, 3))
+    return sgn(d) * (m3 - 3 * m1 * m2 + 2 * m1^3) / (std(d))^3
+end
+function kurtosis(d::SkewedExponentialPower)
+    m1 = exp(m_k(d, 1))
+    m2 = exp(m_k(d, 2))
+    m3 = exp(m_k(d, 3))
+    m4 = exp(m_k(d, 4))
+    return (m4 - 4 * m1 * m3 + 6 * m1^2 * m2 - 3 * m1^4) / var(d)^2 - 3
+end
 
 function logpdf(d::SkewedExponentialPower, x::Real)
     μ, σ, p, α = params(d)
