@@ -49,8 +49,9 @@ function _logpdf(d::Product, x::AbstractVector{<:Real})
         return sum(map(logpdf, dists, x))
     end
     # we use pairwise summation (https://github.com/JuliaLang/julia/pull/31020)
-    # without allocations to compute `sum(logpdf.(dists, x))`. Summing
-    # `logpdf(dists[n], x[n])` over the indices is as fast, but quadratic under Zygote
+    # without allocations to compute `sum(logpdf.(dists, x))`.
+    # Summing `logpdf(dists[n], x[n])` over the indices is as fast
+    # but the closure can be more problematic for AD systems
     broadcasted = Broadcast.broadcasted(logpdf, dists, x)
     return sum(Broadcast.instantiate(broadcasted))
 end

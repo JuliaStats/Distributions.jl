@@ -110,8 +110,8 @@ end
 
 @testset "no closure in `_logpdf`" begin
     # A sum over the indices such as `sum(n -> logpdf(dists[n], x[n]), 1:length(d))` is as
-    # fast as the broadcast, but Zygote transforms the lowered code and differentiates
-    # the closure in quadratic time
+    # fast as the broadcast, but the closure can be more problematic for AD systems.
+    # Zygote, for example, transforms the lowered code and takes quadratic time for it
     constructs_closure(x) = false
     constructs_closure(x::Expr) = x.head === :new || any(constructs_closure, x.args)
     d = product_distribution(Poisson.(1.0:3.0))
