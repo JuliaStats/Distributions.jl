@@ -1,5 +1,6 @@
 using Distributions
 using FillArrays
+using OffsetArrays
 
 using LinearAlgebra
 using Random
@@ -106,5 +107,13 @@ end
     @test iszero(@inferred(logpdf(d, Float64[])))
     @test_throws DimensionMismatch logpdf(d, rand(1))
     @test_throws DimensionMismatch logpdf(d, rand(3))
+end
+
+@testset "Offset axes" begin
+    ds = OffsetVector(Uniform.(-[1.0, 2.0, 3.0], [1.5, 2.5, 3.5]), -1)
+    x = OffsetVector([0.1, 0.2, 0.3], -1)
+    d = product_distribution(ds)
+    @test d isa Product
+    @test @inferred(logpdf(d, x)) ≈ sum(logpdf.(parent(ds), parent(x)))
 end
 end
