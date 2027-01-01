@@ -68,23 +68,16 @@ end
 
 function invlogcdf_newton(d::ContinuousUnivariateDistribution, lp::Real, xs::Real=mode(d))
     T = typeof(lp - logpdf(d,xs))
-    function F(x)
-        lc = logcdf(d, x)
-        y = lc - lp
-        # Workaround for Roots: if the first Newton step leaves the support and `F` is `-Inf` there,
-        # Roots returns `NaN` instead of switching to ITP (#2136). Any finite negative value works;
-        # `lp` is of similar magnitude as `F(mode(d))` in the tails, which keeps ITP effective.
-        return lc == -Inf ? oftype(y, lp) : y
-    end
+    F(x) = logcdf(d, x) - lp
     f(x) = exp(logpdf(d, x) - logcdf(d, x))
     if -Inf < lp < 0
         x0 = T(xs)
         x = lp < logcdf(d,x0) ?
             x0 - exp(lp - logpdf(d,x0) + logexpm1(max(logcdf(d,x0)-lp,0))) :
             x0 + exp(lp - logpdf(d,x0) + log1mexp(min(logcdf(d,x0)-lp,0)))
-        # Start at `x0` if this step leaves the support. `rtol = 0` since Roots scales it with `|x|`,
-        # which stops the iteration too early if the quantile is large.
-        return find_zero((F, f), logcdf(d, x) == -Inf ? x0 : x, Newton(), ITP(); rtol=zero(T))
+        # `rtol = 0` since Roots scales it with `|x|`, which stops the iteration too early if the
+        # quantile is large.
+        return find_zero((F, f), x, Newton(), ITP(); rtol=zero(T))
     elseif lp == -Inf
         return T(minimum(d))
     elseif lp == 0
@@ -96,19 +89,14 @@ end
 
 function invlogccdf_newton(d::ContinuousUnivariateDistribution, lp::Real, xs::Real=mode(d))
     T = typeof(lp - logpdf(d,xs))
-    function F(x)
-        lc = logccdf(d, x)
-        y = lc - lp
-        # see `invlogcdf_newton`
-        return lc == -Inf ? oftype(y, lp) : y
-    end
+    F(x) = logccdf(d, x) - lp
     f(x) = -exp(logpdf(d, x) - logccdf(d, x))
     if -Inf < lp < 0
         x0 = T(xs)
         x = lp < logccdf(d,x0) ?
             x0 + exp(lp - logpdf(d,x0) + logexpm1(max(logccdf(d,x0)-lp,0))) :
             x0 - exp(lp - logpdf(d,x0) + log1mexp(min(logccdf(d,x0)-lp,0)))
-        return find_zero((F, f), logccdf(d, x) == -Inf ? x0 : x, Newton(), ITP(); rtol=zero(T))
+        return find_zero((F, f), x, Newton(), ITP(); rtol=zero(T))
     elseif lp == -Inf
         return T(maximum(d))
     elseif lp == 0
