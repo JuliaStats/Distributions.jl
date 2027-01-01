@@ -70,7 +70,8 @@ kurtosis(d::InverseGaussian) = 15d.μ / d.λ
 function mode(d::InverseGaussian)
     μ, λ = params(d)
     r = μ / λ
-    μ * (sqrt(1 + (3r/2)^2) - (3r/2))
+    # avoids the cancellation in `sqrt(1 + (3r/2)^2) - (3r/2)` if `μ` is much larger than `λ`
+    μ / (hypot(one(r), 3r/2) + (3r/2))
 end
 
 

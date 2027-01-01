@@ -16,3 +16,13 @@
         end
     end
 end
+
+@testset "InverseGaussian mode" begin
+    @test mode(InverseGaussian(1.0, 1.0)) ≈ (sqrt(13) - 3) / 2
+    # no cancellation if `μ` is much larger than `λ`, where the mode is close to `λ / 3`
+    @test mode(InverseGaussian(1.0e9, 1.0)) ≈ 1 / 3
+    @test @inferred(mode(InverseGaussian(1.0f5, 1.0f0))) ≈ 1.0f0 / 3
+    @test mode(InverseGaussian(1.0f5, 1.0f0)) isa Float32
+    # the mode is close to `μ` if `λ` is much larger than `μ`
+    @test mode(InverseGaussian(1.0, 1.0e9)) ≈ 1
+end

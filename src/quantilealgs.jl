@@ -31,16 +31,28 @@ quantile_bisect(d::ContinuousUnivariateDistribution, p::Real) =
 #   Distribution, with Application to the Inverse Gaussian Distribution
 #   http://www.statsci.org/smyth/pubs/qinvgaussPreprint.pdf
 
+# Newton's method with an ITP bracketing fallback: Roots switches to ITP whenever the iteration
+# brackets the root (sign change of `F`), which resolves the oscillation/stalling observed for
+# extreme quantiles (#2061, #1898). The options differ from Roots' defaults:
+# - `rtol = 0` since Roots scales it with `|x|`, which stops too early if the quantile is large.
+# - `xatol = 0` since the default is too large if the quantile is small.
+# - `strict = true` returns the last iterate instead of `NaN` if the floating-point numbers close
+#   to the quantile are too coarse for `atol`.
+# - Far tails can need more than the default of 40 iterations.
+function find_zero_newton(F, f, x::T; atol::Real=4 * eps(T)) where {T<:Real}
+    return find_zero(
+        (F, f), x, Newton(), ITP();
+        atol=atol, rtol=zero(T), xatol=zero(T), maxiters=100, strict=true,
+    )
+end
+
 function quantile_newton(d::ContinuousUnivariateDistribution, p::Real, xs::Real=mode(d))
     x = xs + (p - cdf(d, xs)) / pdf(d, xs)
     T = typeof(x)
     F(x) = cdf(d, x) - p
     f(x) = pdf(d, x)
     if 0 < p < 1
-        # Newton's method with an ITP bracketing fallback: Roots switches to ITP whenever the
-        # iteration brackets the root (sign change of `F`), which resolves the oscillation/stalling
-        # observed for extreme quantiles (#2061, #1898). Roots' default tolerances are used.
-        return find_zero((F, f), x, Newton(), ITP())
+        return find_zero_newton(F, f, x)
     elseif p == 0
         return T(minimum(d))
     elseif p == 1
@@ -56,7 +68,7 @@ function cquantile_newton(d::ContinuousUnivariateDistribution, p::Real, xs::Real
     F(x) = ccdf(d, x) - p
     f(x) = -pdf(d, x)
     if 0 < p < 1
-        return find_zero((F, f), x, Newton(), ITP())
+        return find_zero_newton(F, f, x)
     elseif p == 1
         return T(minimum(d))
     elseif p == 0
@@ -71,13 +83,8 @@ function invlogcdf_newton(d::ContinuousUnivariateDistribution, lp::Real, xs::Rea
     F(x) = logcdf(d, x) - lp
     f(x) = exp(logpdf(d, x) - logcdf(d, x))
     if -Inf < lp < 0
-        x0 = T(xs)
-        x = lp < logcdf(d,x0) ?
-            x0 - exp(lp - logpdf(d,x0) + logexpm1(max(logcdf(d,x0)-lp,0))) :
-            x0 + exp(lp - logpdf(d,x0) + log1mexp(min(logcdf(d,x0)-lp,0)))
-        # `rtol = 0` since Roots scales it with `|x|`, which stops the iteration too early if the
-        # quantile is large.
-        return find_zero((F, f), x, Newton(), ITP(); rtol=zero(T))
+        # the rounding error of `logcdf` grows with `|lp|`
+        return find_zero_newton(F, f, T(xs); atol=eps(T) * max(4, 16 * abs(lp)))
     elseif lp == -Inf
         return T(minimum(d))
     elseif lp == 0
@@ -92,11 +99,7 @@ function invlogccdf_newton(d::ContinuousUnivariateDistribution, lp::Real, xs::Re
     F(x) = logccdf(d, x) - lp
     f(x) = -exp(logpdf(d, x) - logccdf(d, x))
     if -Inf < lp < 0
-        x0 = T(xs)
-        x = lp < logccdf(d,x0) ?
-            x0 + exp(lp - logpdf(d,x0) + logexpm1(max(logccdf(d,x0)-lp,0))) :
-            x0 - exp(lp - logpdf(d,x0) + log1mexp(min(logccdf(d,x0)-lp,0)))
-        return find_zero((F, f), x, Newton(), ITP(); rtol=zero(T))
+        return find_zero_newton(F, f, T(xs); atol=eps(T) * max(4, 16 * abs(lp)))
     elseif lp == -Inf
         return T(maximum(d))
     elseif lp == 0
