@@ -177,6 +177,13 @@ end
     InverseGamma(-1, 2; check_args=false) # no error
 end
 
+@testset "Wallenius entropy" begin
+    # reference: probabilities from the sequential urn scheme, drawn one by one
+    for (ω, h) in ((0.1, 0.1470391533575), (1.0, 1.2728910841289), (10.0, 0.4931589010789))
+        @test entropy(WalleniusNoncentralHypergeometric(8, 6, 10, ω)) ≈ h atol=1e-6
+    end
+end
+
 # #1479
 @testset "Inner and outer constructors" begin
     @test_throws DomainError InverseGaussian(0.0, 0.0)

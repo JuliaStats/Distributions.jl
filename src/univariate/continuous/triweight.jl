@@ -39,7 +39,7 @@ mode(d::Triweight) = d.μ
 
 var(d::Triweight) = d.σ^2 / 9
 skewness(d::Triweight{T}) where {T<:Real} = zero(T)
-kurtosis(d::Triweight{T}) where {T<:Real} = T(1)/33 - 3
+kurtosis(d::Triweight{T}) where {T<:Real} = -T(6)/11
 
 ## Functions
 function pdf(d::Triweight{T}, x::Real) where T<:Real
@@ -63,7 +63,7 @@ end
 function mgf(d::Triweight{T}, t::Float64) where T<:Real
     a = d.σ*t
     a2 = a*a
-    a == 0 ? one(T) : 105*exp(d.μ*t)*((15/a2+1)*cosh(a)-(15/a2-6)/a*sinh(a))/(a2*a2)
+    a == 0 ? one(T) : 105*exp(d.μ*t)*((15/a2+1)*cosh(a)-(15/a2+6)/a*sinh(a))/(a2*a2)
 end
 
 function cf(d::Triweight{T}, t::Float64) where T<:Real

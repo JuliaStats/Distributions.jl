@@ -41,7 +41,7 @@ mode(d::Epanechnikov) = d.μ
 
 var(d::Epanechnikov) = d.σ^2 / 5
 skewness(d::Epanechnikov{T}) where {T<:Real} = zero(T)
-kurtosis(d::Epanechnikov{T}) where {T<:Real} = -2.914285714285714*one(T)  # 3/35-3
+kurtosis(d::Epanechnikov{T}) where {T<:Real} = -T(6)/7
 
 ## Functions
 function pdf(d::Epanechnikov{T}, x::Real) where T<:Real
