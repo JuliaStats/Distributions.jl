@@ -76,25 +76,37 @@ xval(d::Cauchy, z::Real) = d.μ + z * d.σ
 pdf(d::Cauchy, x::Real) = 1 / (π * scale(d) * (1 + zval(d, x)^2))
 logpdf(d::Cauchy, x::Real) = - (log1psq(zval(d, x)) + logπ + log(d.σ))
 
+# `atan(σ, μ - x) ∈ [0, π]` is proportional to the CDF: no `1/2` is added, so nothing cancels in the tails.
+# `/ π` instead of `invπ *` guarantees that the result is exactly 1 in the limit, also for `BigFloat`.
 function cdf(d::Cauchy, x::Real)
     μ, σ = params(d)
-    invπ * atan(x - μ, σ) + 1//2
+    atan(σ, μ - x) / π
 end
 
 function ccdf(d::Cauchy, x::Real)
     μ, σ = params(d)
-    invπ * atan(μ - x, σ) + 1//2
+    atan(σ, x - μ) / π
 end
 
+# Use the smaller tail probability to avoid rounding close to 1
+logcdf(d::Cauchy, x::Real) = x < d.μ ? log(cdf(d, x)) : log1p(-ccdf(d, x))
+logccdf(d::Cauchy, x::Real) = x > d.μ ? log(ccdf(d, x)) : log1p(-cdf(d, x))
+
+# `-cot(πp)` instead of `tan(π(p - 1/2))` avoids cancellation for small `p`
 function quantile(d::Cauchy, p::Real)
     μ, σ = params(d)
-    μ + σ * tan(π * (p - 1//2))
+    μ - σ / tanpi(p)
 end
 
 function cquantile(d::Cauchy, p::Real)
     μ, σ = params(d)
-    μ + σ * tan(π * (1//2 - p))
+    μ + σ / tanpi(p)
 end
+
+# Use the smaller of `p` and `1 - p` (they are equal for `lp = log(1/2)`) to avoid rounding close to 1.
+# `abs(expm1(lp))` instead of `-expm1(lp)` since the latter is `-0.0` for `lp = 0`.
+invlogcdf(d::Cauchy, lp::Real) = lp < loghalf ? quantile(d, exp(lp)) : cquantile(d, abs(expm1(lp)))
+invlogccdf(d::Cauchy, lp::Real) = lp < loghalf ? cquantile(d, exp(lp)) : quantile(d, abs(expm1(lp)))
 
 mgf(d::Cauchy{T}, t::Real) where {T<:Real} = t == zero(t) ? one(T) : T(NaN)
 cf(d::Cauchy, t::Real) = exp(im * (t * d.μ) - d.σ * abs(t))
