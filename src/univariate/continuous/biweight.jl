@@ -29,7 +29,7 @@ mode(d::Biweight) = d.μ
 
 var(d::Biweight) = d.σ^2 / 7
 skewness(d::Biweight{T}) where {T<:Real} = zero(T)
-kurtosis(d::Biweight{T}) where {T<:Real} = T(1)/21 - 3
+kurtosis(d::Biweight{T}) where {T<:Real} = -T(2)/3
 
 ## Functions
 function pdf(d::Biweight{T}, x::Real) where T<:Real

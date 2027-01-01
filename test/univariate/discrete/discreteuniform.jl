@@ -28,3 +28,9 @@ end
         @test fit(DiscreteUniform, data) == DiscreteUniform(10, 20)
     end
 end
+
+@testset "cf is the mean of cis(t * x)" begin
+    for d in (DiscreteUniform(0, 1), DiscreteUniform(-3, 3), DiscreteUniform(2, 9)), t in (-1.3, 0.5, 2.0)
+        @test cf(d, t) ≈ sum(x -> cis(t * x), support(d)) / length(support(d))
+    end
+end

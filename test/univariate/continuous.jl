@@ -20,6 +20,17 @@ n_tsamples = 100
     test_distr(distr, n_tsamples; testquan=false)
 end
 
+@testset "Kernel distributions: kurtosis and mgf" begin
+    # Beta(k, k) moved to [-1, 1] has the same excess kurtosis, -6 / (2k + 3)
+    for (D, k) in ((Epanechnikov, 2), (Biweight, 3), (Triweight, 4))
+        @test kurtosis(D(1, 3)) ≈ kurtosis(Beta(k, k))
+    end
+    d = Triweight(1, 3)
+    for t in (-0.5, 0.4, 1.0)
+        @test mgf(d, t) ≈ Distributions.expectation(x -> exp(t * x), d)
+    end
+end
+
 # Test for non-Float64 input
 using ForwardDiff
 @test string(logpdf(Normal(0,1),big(1))) == "-1.418938533204672741780329736405617639861397473637783412817151540482765695927251"

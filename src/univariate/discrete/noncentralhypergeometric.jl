@@ -263,7 +263,7 @@ mean(d::WalleniusNoncentralHypergeometric) = mean(_discretenonparametric(d))
 var(d::WalleniusNoncentralHypergeometric)  = var(_discretenonparametric(d))
 mode(d::WalleniusNoncentralHypergeometric) = mode(_discretenonparametric(d))
 
-entropy(d::WalleniusNoncentralHypergeometric) = 1
+entropy(d::WalleniusNoncentralHypergeometric) = entropy(_discretenonparametric(d))
 
 testfd(d::WalleniusNoncentralHypergeometric) = d.ω^3
 
