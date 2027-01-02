@@ -65,13 +65,17 @@ function cdf(d::Semicircle, x::Real)
     xx, r = promote(x, float(d.r))
     if insupport(d, xx)
         u = xx / r
-        return (u * sqrt(1 - u^2) + asin(u)) / π + one(xx) / 2
+        # `min` since rounding can give a value slightly above 1 close to `maximum(d)`
+        return min((acos(-u) + u * sqrt((1 - u) * (1 + u))) / π, one(r))
     elseif x < minimum(d)
         return zero(r)
     else
         return one(r)
     end
 end
+
+# avoids the cancellation in `1 - cdf(d, x)` close to `maximum(d)`
+ccdf(d::Semicircle, x::Real) = cdf(d, -x)
 
 function rand(rng::AbstractRNG, d::Semicircle)
     # Idea:
