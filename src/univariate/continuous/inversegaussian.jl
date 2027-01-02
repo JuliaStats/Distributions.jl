@@ -95,6 +95,16 @@ function logpdf(d::InverseGaussian{T}, x::Real) where T<:Real
     end
 end
 
+# `2λ / μ + normlogcdf(-u * (v + 1))`, without cancellation of the two terms if `λ / μ` is large
+function _invgaussian_logterm(μ::Real, λ::Real, u::Real, v::Real)
+    r = 2λ / μ
+    return if r > 1
+        logerfcx(u * (v + 1) * invsqrt2) - logtwo - abs2(u * (v - 1)) / 2
+    else
+        r + normlogcdf(-u * (v + 1))
+    end
+end
+
 function cdf(d::InverseGaussian, x::Real)
     μ, λ = params(d)
     y = max(x, 0)
@@ -103,7 +113,7 @@ function cdf(d::InverseGaussian, x::Real)
     # 2λ/μ and normlogcdf(-u*(v+1)) are similar magnitude, opp. sign
     # truncating to [0, 1] as an additional precaution
     # Ref https://github.com/JuliaStats/Distributions.jl/issues/1873
-    z = clamp(normcdf(u * (v - 1)) + exp(2λ / μ + normlogcdf(-u * (v + 1))), 0, 1)
+    z = clamp(normcdf(u * (v - 1)) + exp(_invgaussian_logterm(μ, λ, u, v)), 0, 1)
 
     # otherwise `NaN` is returned for `+Inf`
     return isinf(x) && x > 0 ? one(z) : z
@@ -117,7 +127,7 @@ function ccdf(d::InverseGaussian, x::Real)
     # 2λ/μ and normlogcdf(-u*(v+1)) are similar magnitude, opp. sign
     # truncating to [0, 1] as an additional precaution
     # Ref https://github.com/JuliaStats/Distributions.jl/issues/1873
-    z = clamp(normccdf(u * (v - 1)) - exp(2λ / μ + normlogcdf(-u * (v + 1))), 0, 1)
+    z = clamp(normccdf(u * (v - 1)) - exp(_invgaussian_logterm(μ, λ, u, v)), 0, 1)
 
     # otherwise `NaN` is returned for `+Inf`
     return isinf(x) && x > 0 ? zero(z) : z
@@ -130,7 +140,7 @@ function logcdf(d::InverseGaussian, x::Real)
     v = y / μ
 
     a = normlogcdf(u * (v - 1))
-    b = 2λ / μ + normlogcdf(-u * (v + 1))
+    b = _invgaussian_logterm(μ, λ, u, v)
     z = logaddexp(a, b)
 
     # otherwise `NaN` is returned for `+Inf`
@@ -143,9 +153,13 @@ function logccdf(d::InverseGaussian, x::Real)
     u = sqrt(λ / y)
     v = y / μ
 
-    a = normlogccdf(u * (v - 1))
-    b = 2λ / μ + normlogcdf(-u * (v + 1))
-    z = logsubexp(a, b)
+    w = u * (v - 1)
+    z = if v > 1
+        # both terms contain `-w^2 / 2`, taking it out avoids a difference of large terms
+        logsubexp(logerfcx(w * invsqrt2), logerfcx(u * (v + 1) * invsqrt2)) - logtwo - abs2(w) / 2
+    else
+        logsubexp(normlogccdf(w), _invgaussian_logterm(μ, λ, u, v))
+    end
 
     # otherwise `NaN` is returned for `+Inf`
     return isinf(x) && x > 0 ? oftype(z, -Inf) : z

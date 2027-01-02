@@ -98,6 +98,18 @@ end
     @test logccdf(d, invlogccdf(d, -7.0)) ≈ -7
 end
 
+# the `Float32` rounding errors of `cdf`, `logcdf` etc. must stay small if `λ / μ` is large
+@testset "Float32 InverseGaussian with large λ / μ" begin
+    d32 = InverseGaussian(1.0f0, 1.0f8)
+    d64 = InverseGaussian(1.0, 1.0e8)
+    for p in (0.01f0, 0.3f0, 0.7f0, 0.99f0)
+        @test quantile(d32, p) ≈ quantile(d64, p) rtol = 4 * eps(Float32)
+        @test cquantile(d32, p) ≈ cquantile(d64, p) rtol = 4 * eps(Float32)
+        @test invlogcdf(d32, log(p)) ≈ invlogcdf(d64, log(p)) rtol = 4 * eps(Float32)
+        @test invlogccdf(d32, log(p)) ≈ invlogccdf(d64, log(p)) rtol = 4 * eps(Float32)
+    end
+end
+
 # only a few `Float32` numbers in the support, so `p` cannot be matched exactly
 @testset "narrow Float32 distributions" begin
     d32 = Epanechnikov(10000.0f0, 0.01f0)
@@ -145,5 +157,5 @@ end
     @test logcdf(d, invlogcdf(d, -1.0f-6)) ≈ -1.0f-6 atol = 4 * eps(Float32)
     @test logccdf(d, invlogccdf(d, -1.0f-6)) ≈ -1.0f-6 atol = 4 * eps(Float32)
     d = InverseGaussian(1000.0f0, 1.0f0)
-    @test logccdf(d, invlogccdf(d, -10.0f0)) ≈ -10 rtol = 1.0f-3
+    @test logccdf(d, invlogccdf(d, -80.0f0)) ≈ -80 rtol = 1.0f-3
 end
